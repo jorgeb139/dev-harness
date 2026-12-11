@@ -20,6 +20,7 @@ Inicializa dev-harness en el proyecto actual (cwd). En Codex, seguir estos mismo
    - `<raiz-del-repo-dev-harness>/scripts/harness_store.py` → `./.harness/harness_store.py` (módulo compartido requerido por `harness_state.py`)
    - `<raiz-del-repo-dev-harness>/scripts/harness-project.py` → `./.harness/harness-project.py`
    - `<raiz-del-repo-dev-harness>/scripts/harness_context.py` → `./.harness/harness_context.py`
+   - `<raiz-del-repo-dev-harness>/scripts/harness_freshness.py` → `./.harness/harness_freshness.py`
    - `<raiz-del-repo-dev-harness>/scripts/harness_memory.py` → `./.harness/harness_memory.py`
    - `<raiz-del-repo-dev-harness>/scripts/harness-plan.py` → `./.harness/harness-plan.py`
    - `<raiz-del-repo-dev-harness>/scripts/harness_plan.py` → `./.harness/harness_plan.py`
@@ -40,6 +41,6 @@ Inicializa dev-harness en el proyecto actual (cwd). En Codex, seguir estos mismo
    `PROJECT-CONTEXT.md` con `context init`, validar identidad/contexto, crear el plan JSON
    canónico y generar `docs/plans/ACTIVE-PLAN.md`. El estado JSON y el handoff se crean antes
    de ejecutar la primera tarea. Un contexto stale se refresca; un mismatch no se reutiliza.
-6. Correr `bash .harness/health.sh` y mostrar el resultado. Si falla, ofrecer arreglar el
+6. Correr `python3 .harness/harness-project.py task check` y `bash .harness/health.sh` y mostrar el resultado. Si falla, ofrecer arreglar el
    proyecto como primera tarea.
 7. Sugerir commit en rama de tarea: `git add AGENTS.md CLAUDE.md ARCHITECTURE.md MUST-DO.md PROJECT-CONTEXT.md .harness docs/plans && git commit -m "chore: inicializar dev-harness"`.

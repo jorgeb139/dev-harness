@@ -19,7 +19,8 @@ explicita (skill destructive-changes); (7) correcciones del usuario van a MUST-D
 (10) al cerrar una etapa, invocar security-review, regression-review, test-strategy y
 checkpoint-handoff; (11) al iniciar un plan, agent-orchestrator clasifica complejidad,
 recomienda modalidad y registra estimados de tokens; (12) al cerrar plan, correr skill
-retrospective.
+retrospective; (13) antes de modificar archivos en cada tarea, ejecutar
+python3 .harness/harness-project.py task check y revisar el resultado.
 EOF
 }
 
@@ -74,7 +75,7 @@ show_project_context() {
   if ! identity_out="$(PYTHONDONTWRITEBYTECODE=1 python3 -B .harness/harness-project.py identity check 2>&1)"; then
     echo "PROJECT IDENTITY: MISMATCH — no se cargan contexto, memoria, plan ni historial."
     echo "$identity_out"
-    return 0
+    return 2
   fi
   echo "PROJECT IDENTITY: OK"
   if context_out="$(PYTHONDONTWRITEBYTECODE=1 python3 -B .harness/harness-project.py context check 2>&1)"; then
@@ -91,7 +92,12 @@ show_project_context() {
 main() {
   local has_output=0
 
-  if show_project_context; then
+  local context_result=0
+  show_project_context || context_result=$?
+  if [ "$context_result" -eq 2 ]; then
+    return 0
+  fi
+  if [ "$context_result" -eq 0 ]; then
     has_output=1
   fi
 

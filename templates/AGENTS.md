@@ -27,6 +27,11 @@ confirmación antes de continuar.
 
 ## Memoria del proyecto
 
+Antes de cambiar archivos en una tarea, incluso breve, ejecuta
+`python3 .harness/harness-project.py task check`. Lee el estado de la versión del
+harness y del contexto. Avisa si hay una actualización disponible o si no fue posible
+verificarla. Si el contexto está stale, revisa qué cambió antes de refrescarlo.
+
 Antes de modificar código, lee `AGENTS.md`, `ARCHITECTURE.md`, `MUST-DO.md` y, si existe,
 `docs/plans/ACTIVE-PLAN.md`. Estos archivos son la memoria persistente del proyecto.
 Registra decisiones estables en `ARCHITECTURE.md`, reglas aprobadas en `MUST-DO.md` y
@@ -40,6 +45,11 @@ después de validar que la identidad local coincide. El origen operativo del pla
 `ACTIVE-PLAN.md` es una proyección generada y no debe editarse directamente.
 
 ## Orquestación y calidad
+
+Usa los criterios de aceptación de la tarea para elegir o agregar casos de QA. Si la tarea
+no tiene un plan, registra en el PR el comportamiento esperado y cómo se verificó.
+Con un plan, enlaza cada caso a su criterio en `test_obligations` con el archivo o caso,
+el comando y la evidencia. Deja el historial en el estado y el archivo del plan.
 
 El primer rol es el orquestador: inspecciona antes de actuar, alcanza al menos 95% de
 certeza con evidencia o preguntas, recorre dependencias hacia atrás y hacia adelante,
