@@ -90,6 +90,26 @@ y no debe considerarse persistente hasta quedar escrito en esos archivos.
 Para produccion, no uses `AGENTS.md` como sustituto de backups, auditoria, migraciones o
 documentacion operativa.
 
+## Vigencia del harness y banco de pruebas
+
+Al iniciar una tarea, ejecuta `python3 .harness/harness-project.py task check`.
+El comando distingue la versión instalada del estado del contexto del proyecto.
+`harness-state.py start`, `advance` y `resume` consultan la versión y guardan el
+resultado con el evento de la tarea. GitHub se consulta al necesitar un resultado nuevo,
+con caché de hasta 24 horas. `task check --refresh` fuerza una consulta. Si GitHub no
+responde, la comprobación queda sin verificar y la sesión puede seguir.
+
+Para una instalación anterior, compara los scripts de `.harness/` con los de una copia
+confiable de la versión nueva. Actualiza `harness-project.py` y `harness_state.py`,
+agrega `harness_freshness.py` y conserva la configuración y los datos del proyecto.
+En instalaciones que ya tienen cambios locales en los scripts, integra esos cambios
+antes de reemplazar archivos. Aplica la regla de inicio de tarea en `AGENTS.md`.
+
+Para construir un banco de QA, anota el comportamiento esperado en `acceptance_criteria`.
+En `test_obligations` registra el caso o archivo de prueba, comando y evidencia por criterio.
+El plan y su archivo de evidencia conservan esos datos al cerrar. Los checkpoints llevan
+el ID de la tarea y Git conserva las pruebas. Una tarea breve puede documentar la prueba en el PR.
+
 ## Orquestador y recuperación
 
 El proyecto inicializado usa `python3 .harness/harness-state.py` para persistir el ciclo:

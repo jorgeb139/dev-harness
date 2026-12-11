@@ -783,6 +783,9 @@ assert d["last_completed_task"] == "2.1"
 assert d["attempt_count"] == 1
 assert d["attempt_metadata"][-1]["reason"] == "waiting for design"
 assert d["checkpoint_metadata"]["commit"] == "def456"
+assert [(e["task"], e["commit"]) for e in d["evidence"] if "task" in e][-2:] == [("1.1", "abc123"), ("2.1", "def456")]
+checked = [e["event"] for e in d["history"] if " | harness: " in e["detail"]]
+assert checked == ["started", "advanced", "resumed"], checked
 assert len(d["history"]) >= 6
 '
 python3 "$CLI" validate >/dev/null || fail "estado completado debería validar"

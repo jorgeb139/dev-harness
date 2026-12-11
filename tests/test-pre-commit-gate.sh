@@ -49,7 +49,7 @@ echo "$err" | grep -q "execution state" || fail "stderr sin bloqueo de estado: $
 
 # Caso 6: identidad cruzada -> bloquea antes de usar memoria ajena
 mkdir -p "$TMP/p6/.harness" "$TMP/p6/docs/plans"; cd "$TMP/p6"; git init -q; git checkout -q -b codex/test
-for f in harness-project.py harness_context.py harness_memory.py harness_store.py; do
+for f in harness-project.py harness_context.py harness_memory.py harness_store.py harness_freshness.py; do
   cp "$ROOT/scripts/$f" ".harness/$f"
 done
 PYTHONDONTWRITEBYTECODE=1 python3 -B .harness/harness-project.py identity init >/dev/null
