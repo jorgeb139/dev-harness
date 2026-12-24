@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from harness_store import atomic_write_json, atomic_write_text, load_json, locked, utc_now
+from harness_freshness import check_release
 
 
 SCHEMA_VERSION = 2
@@ -1064,8 +1065,9 @@ def _mutation_paths(args: argparse.Namespace) -> tuple[Path, Path, Path | None, 
     return root, handoff, requested, candidates, transaction_id
 
 
-def mutate(args: argparse.Namespace, operation) -> None:
+def mutate(args: argparse.Namespace, operation, *, task_boundary: bool = False) -> None:
     root, handoff_path, requested, candidates, transaction_id = _mutation_paths(args)
+    freshness = check_release() if task_boundary else None
     plan_path = _path_from_arg(root, args.plan_json)
     lock_targets = list(candidates) + [
         handoff_path,
@@ -1079,6 +1081,9 @@ def mutate(args: argparse.Namespace, operation) -> None:
         resolution = resolve_execution_state(root, requested, plan=plan)
         value = load_state(resolution.path, plan=plan)
         operation(value)
+        if freshness is not None:
+            last_event = value["history"][-1]
+            last_event["detail"] += f" | {freshness}"
         _persist_state_mutation(
             root,
             resolution,
@@ -1087,6 +1092,8 @@ def mutate(args: argparse.Namespace, operation) -> None:
             value,
             transaction_id,
         )
+    if freshness is not None:
+        print(freshness)
     print(f"state: {value['status']} task={value['task']}")
 
 
@@ -1148,7 +1155,7 @@ def command_start(args: argparse.Namespace) -> None:
         value["blockers"] = []
         event(value, "started", f"task={args.task}")
 
-    mutate(args, operation)
+    mutate(args, operation, task_boundary=True)
 
 
 def command_checkpoint(args: argparse.Namespace) -> None:
@@ -1161,7 +1168,7 @@ def command_checkpoint(args: argparse.Namespace) -> None:
             "test_command": args.test_command,
             "result": args.result,
         }
-        value["evidence"].append(dict(checkpoint))
+        value["evidence"].append({**checkpoint, "task": value["task"]})
         value["checkpoint_metadata"] = dict(checkpoint)
         value["last_verified_commit"] = args.commit
         value["next_action"] = args.next_action
@@ -1187,7 +1194,7 @@ def command_advance(args: argparse.Namespace) -> None:
         value["next_action"] = args.next_action
         event(value, "advanced", f"from={previous_task} to={args.task}")
 
-    mutate(args, operation)
+    mutate(args, operation, task_boundary=True)
 
 
 def command_block(args: argparse.Namespace) -> None:
@@ -1213,7 +1220,7 @@ def command_resume(args: argparse.Namespace) -> None:
         value["next_action"] = args.next_action
         event(value, "resumed", args.next_action)
 
-    mutate(args, operation)
+    mutate(args, operation, task_boundary=True)
 
 
 def command_complete(args: argparse.Namespace) -> None:
@@ -1229,7 +1236,7 @@ def command_complete(args: argparse.Namespace) -> None:
         value["last_completed_task"] = value["task"]
         value["checkpoint_metadata"] = dict(checkpoint)
         value["next_action"] = "plan complete"
-        value["evidence"].append(dict(checkpoint))
+        value["evidence"].append({**checkpoint, "task": value["task"]})
         event(value, "completed", f"commit={args.commit}")
 
     if not args.commit or not args.test_command or not args.result:

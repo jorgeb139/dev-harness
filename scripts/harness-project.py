@@ -23,6 +23,7 @@ from harness_context import (  # noqa: E402
 )
 from harness_store import atomic_write_json, atomic_write_text, load_json, locked, utc_now  # noqa: E402
 from harness_memory import load_memory, record_correction, record_learning  # noqa: E402
+from harness_freshness import check_release  # noqa: E402
 
 
 class IdentityMismatch(ValueError):
@@ -122,14 +123,24 @@ def _context_metadata(path: Path) -> dict:
     return metadata
 
 
-def command_context_check(args: argparse.Namespace) -> None:
-    root = _root()
+def _context_status(root: Path) -> str:
     stored = _load_valid_identity(root)
     metadata = _context_metadata(_context_path(root))
     if metadata["identity_id"] != stored["identity_id"]:
         raise IdentityMismatch("project context identity_id does not match stored identity")
-    status = "fresh" if metadata["fingerprint"] == context_fingerprint(root) else "stale"
-    print(status)
+    return "fresh" if metadata["fingerprint"] == context_fingerprint(root) else "stale"
+
+
+def command_context_check(args: argparse.Namespace) -> None:
+    print(_context_status(_root()))
+
+
+def command_task_check(args: argparse.Namespace) -> None:
+    status = _context_status(_root())
+    print(check_release(refresh=args.refresh))
+    print(f"context: {status}")
+    if status == "stale":
+        print("Revisa los cambios del proyecto antes de ejecutar context refresh.")
 
 
 def command_memory_list(args: argparse.Namespace) -> None:
@@ -164,6 +175,11 @@ def build_parser() -> argparse.ArgumentParser:
     context_commands.add_parser("init").set_defaults(handler=command_context_init)
     context_commands.add_parser("check").set_defaults(handler=command_context_check)
     context_commands.add_parser("refresh").set_defaults(handler=command_context_refresh)
+    task = group.add_parser("task")
+    task_commands = task.add_subparsers(dest="command", required=True)
+    check = task_commands.add_parser("check")
+    check.add_argument("--refresh", action="store_true", help="consulta GitHub sin usar el cache")
+    check.set_defaults(handler=command_task_check)
     memory = group.add_parser("memory")
     memory_commands = memory.add_subparsers(dest="command", required=True)
     memory_commands.add_parser("list").set_defaults(handler=command_memory_list)

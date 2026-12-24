@@ -33,6 +33,7 @@ echo "$out" | grep -q "Etapa 2, tarea 2.3" || fail "no inyecta tarea actual: $ou
 mkdir -p "$TMP/p5/docs/plans" "$TMP/p5/.harness"; cd "$TMP/p5"
 cp "$ROOT/scripts/harness-state.py" .harness/harness-state.py
 cp "$ROOT/scripts/harness_state.py" .harness/harness_state.py
+cp "$ROOT/scripts/harness_freshness.py" .harness/harness_freshness.py
 cp "$ROOT/scripts/harness_store.py" .harness/harness_store.py
 printf '# Plan: state\n' > docs/plans/ACTIVE-PLAN.md
 PYTHONDONTWRITEBYTECODE=1 python3 -B .harness/harness-state.py init \
@@ -54,6 +55,7 @@ echo "$out" | grep -q "resume this exact action" \
 mkdir -p "$TMP/p7/docs/plans" "$TMP/p7/.harness"; cd "$TMP/p7"
 cp "$ROOT/scripts/harness-state.py" .harness/harness-state.py
 cp "$ROOT/scripts/harness_state.py" .harness/harness_state.py
+cp "$ROOT/scripts/harness_freshness.py" .harness/harness_freshness.py
 cp "$ROOT/scripts/harness_store.py" .harness/harness_store.py
 python3 - "$TMP/p5/.harness/execution-state.json" <<'PY'
 import json
@@ -83,7 +85,7 @@ echo "$out" | grep -q "resume this exact action" \
 
 # Caso 8: identidad cruzada -> no expone memoria del proyecto ajeno
 mkdir -p "$TMP/p8/.harness" "$TMP/p8/docs/plans"; cd "$TMP/p8"
-for f in harness-project.py harness_context.py harness_memory.py harness_store.py; do
+for f in harness-project.py harness_context.py harness_memory.py harness_store.py harness_freshness.py; do
   cp "$ROOT/scripts/$f" ".harness/$f"
 done
 PYTHONDONTWRITEBYTECODE=1 python3 -B .harness/harness-project.py identity init >/dev/null
@@ -97,8 +99,10 @@ p.write_text(json.dumps(d))
 Path('.harness/memory').mkdir()
 Path('.harness/memory/memory.json').write_text('PRIVATE_FOREIGN_RULE')
 PY
+printf "# Plan: PRIVATE_FOREIGN_PLAN\n" > docs/plans/ACTIVE-PLAN.md
 out="$(bash "$S")" || fail "identity mismatch debe seguir siendo fail-open del hook"
 echo "$out" | grep -q "PROJECT IDENTITY: MISMATCH" || fail "no reporta mismatch de identidad: $out"
 ! echo "$out" | grep -q "PRIVATE_FOREIGN_RULE" || fail "expuso memoria de otro proyecto: $out"
+! echo "$out" | grep -q "PRIVATE_FOREIGN_PLAN" || fail "expuso el plan de otro proyecto: $out"
 
 echo "ALL OK"

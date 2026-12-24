@@ -23,7 +23,8 @@ Actualizar el state engine y el handoff con:
 - modalidad elegida, modelos efectivos por rol y tokens estimados/consumidos;
 - estado válido y último commit verificado;
 - archivos y decisiones modificados;
-- tests ejecutados, comando y resultado real;
+- pruebas vinculadas a sus criterios, comando y resultado real. Usa el ID de la tarea
+  y un enlace al reporte o el nombre del caso en el repositorio;
 - intentos fallidos y por qué no funcionaron;
 - bloqueos y pregunta pendiente;
 - siguiente acción exacta, ejecutable por otro agente.
