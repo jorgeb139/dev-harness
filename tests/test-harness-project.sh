@@ -1,9 +1,10 @@
 #!/bin/bash
 set -eu
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/.." && { pwd -W 2>/dev/null || pwd; })"
 CLI="$ROOT/scripts/harness-project.py"
-TMP="$(mktemp -d)"
+TMP="$(mktemp -d)"; TMP="$(cd "$TMP" && { pwd -W 2>/dev/null || pwd; })"
+export GIT_CEILING_DIRECTORIES="$(dirname "$TMP")"
 trap 'rm -rf "$TMP"' EXIT
 
 fail() { echo "FAIL: $1"; exit 1; }
