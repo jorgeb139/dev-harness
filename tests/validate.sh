@@ -1,7 +1,7 @@
 #!/bin/bash
 # Validador del plugin dev-harness. exit 0 = OK, exit 1 = FAIL.
 set -u
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/.." && { pwd -W 2>/dev/null || pwd; })"
 fail() { echo "FAIL: $1"; exit 1; }
 ok() { echo "OK: $1"; }
 
@@ -138,12 +138,12 @@ ok "codex plugin.json"
 grep -q "Codex" "$ROOT/README.md" || fail "README no documenta Codex"
 grep -q "Claude Code" "$ROOT/README.md" || fail "README no documenta Claude Code"
 ! grep -R "CLAUDE_PLUGIN_ROOT" "$ROOT/skills" "$ROOT/commands" >/dev/null || fail "skills/commands dependen de CLAUDE_PLUGIN_ROOT"
-grep -q "timeout=120" "$ROOT/scripts/session-start.sh" || fail "session-start sin timeout"
+grep -q "timeout=300" "$ROOT/scripts/session-start.sh" || fail "session-start sin timeout"
 grep -q "recomendar modalidad" "$ROOT/scripts/session-start.sh" || fail "session-start sin recomendacion de modalidad"
 grep -q "planning-director" "$ROOT/scripts/session-start.sh" || fail "session-start sin planning-director"
 grep -q "checkpoint-handoff" "$ROOT/scripts/session-start.sh" || fail "session-start sin checkpoint-handoff"
 grep -q "PROJECT IDENTITY" "$ROOT/scripts/session-start.sh" || fail "session-start sin identidad"
-grep -q "timeout=60" "$ROOT/scripts/pre-commit-gate.sh" || fail "pre-commit sin timeout"
+grep -q "timeout=300" "$ROOT/scripts/pre-commit-gate.sh" || fail "pre-commit sin timeout"
 grep -q "rama protegida" "$ROOT/scripts/pre-commit-gate.sh" || fail "pre-commit no bloquea ramas protegidas"
 grep -q "merge directo" "$ROOT/scripts/pre-commit-gate.sh" || fail "pre-commit no bloquea merge directo"
 [ -x "$ROOT/scripts/install-codex-skills.sh" ] || fail "install-codex-skills.sh no executable"

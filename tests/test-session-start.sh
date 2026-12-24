@@ -1,9 +1,10 @@
 #!/bin/bash
 set -u
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/.." && { pwd -W 2>/dev/null || pwd; })"
 S="$ROOT/scripts/session-start.sh"
 fail() { echo "FAIL: $1"; exit 1; }
-TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+TMP="$(mktemp -d)"; TMP="$(cd "$TMP" && { pwd -W 2>/dev/null || pwd; })"; trap 'rm -rf "$TMP"' EXIT
+export GIT_CEILING_DIRECTORIES="$(dirname "$TMP")"
 
 # Caso 1: proyecto sin harness -> silencio, exit 0
 cd "$TMP"; out="$(bash "$S")" || fail "exit != 0 sin .harness"
