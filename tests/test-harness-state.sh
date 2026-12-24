@@ -1,9 +1,10 @@
 #!/bin/bash
 set -u
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/.." && { pwd -W 2>/dev/null || pwd; })"
 CLI="$ROOT/scripts/harness-state.py"
 fail() { echo "FAIL: $1"; exit 1; }
-TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+TMP="$(mktemp -d)"; TMP="$(cd "$TMP" && { pwd -W 2>/dev/null || pwd; })"; trap 'rm -rf "$TMP"' EXIT
+export GIT_CEILING_DIRECTORIES="$(dirname "$TMP")"
 
 mkdir -p "$TMP/project/docs/plans" "$TMP/project/.harness"
 printf '# Plan: demo\n' > "$TMP/project/docs/plans/ACTIVE-PLAN.md"
@@ -462,71 +463,88 @@ expect_rejected(
     probe, "evil-absolute-staged", [outside_payload], [probe / "inside.txt"]
 )
 
-probe = base / "manifest-destination-symlink"
-probe.mkdir(parents=True)
-(probe / "escape").symlink_to(base, target_is_directory=True)
-outside = base / "outside-symlink.txt"
-directory = write_manifest(probe, "evil-destination-link", "escape/outside-symlink.txt", "payload")
-(directory / "payload").write_text("payload", encoding="utf-8")
-expect_rejected(probe, "evil-destination-link", [], [outside])
+def can_symlink(directory):
+    # Windows only allows symlinks with Developer Mode or elevated rights.
+    probe = Path(directory) / "symlink-capability-probe"
+    try:
+        probe.symlink_to(Path(directory) / "symlink-capability-target")
+    except OSError:
+        print("SKIP: symlink containment cases (the OS refuses to create symlinks)")
+        return False
+    probe.unlink()
+    return True
 
-probe = base / "manifest-staged-symlink"
-outside_payload = base / "outside-link.payload"
-outside_payload.write_text("payload", encoding="utf-8")
-directory = write_manifest(probe, "evil-staged-link", "inside.txt", "payload-link")
-(directory / "payload-link").symlink_to(outside_payload)
-expect_rejected(probe, "evil-staged-link", [outside_payload], [probe / "inside.txt"])
 
-probe = base / "manifest-in-root-destination-symlink"
-probe.mkdir(parents=True)
-in_root_target = probe / "target.txt"
-(probe / "inside.txt").symlink_to(in_root_target)
-directory = write_manifest(probe, "evil-in-root-link", "inside.txt", "payload")
-(directory / "payload").write_text("payload", encoding="utf-8")
-expect_rejected(probe, "evil-in-root-link", [], [in_root_target])
-assert (probe / "inside.txt").is_symlink()
+CAN_SYMLINK = can_symlink(base)
+if CAN_SYMLINK:
+    probe = base / "manifest-destination-symlink"
+    probe.mkdir(parents=True)
+    (probe / "escape").symlink_to(base, target_is_directory=True)
+    outside = base / "outside-symlink.txt"
+    directory = write_manifest(probe, "evil-destination-link", "escape/outside-symlink.txt", "payload")
+    (directory / "payload").write_text("payload", encoding="utf-8")
+    expect_rejected(probe, "evil-destination-link", [], [outside])
 
-probe = base / "manifest-in-root-staged-symlink"
-directory = write_manifest(probe, "evil-in-root-staged-link", "inside.txt", "payload-link")
-(directory / "payload-target").write_text("payload", encoding="utf-8")
-(directory / "payload-link").symlink_to(directory / "payload-target")
-expect_rejected(probe, "evil-in-root-staged-link", [], [probe / "inside.txt"])
+    probe = base / "manifest-staged-symlink"
+    outside_payload = base / "outside-link.payload"
+    outside_payload.write_text("payload", encoding="utf-8")
+    directory = write_manifest(probe, "evil-staged-link", "inside.txt", "payload-link")
+    (directory / "payload-link").symlink_to(outside_payload)
+    expect_rejected(probe, "evil-staged-link", [outside_payload], [probe / "inside.txt"])
 
-probe = base / "broken-lock-target"
-probe.mkdir(parents=True)
-outside_lock_target = base / "missing-outside-lock-target"
-managed_lock_target = probe / "managed"
-managed_lock_target.symlink_to(outside_lock_target)
-try:
-    with locked_paths([managed_lock_target]):
-        pass
-except ValueError as exc:
-    assert "symlink" in str(exc)
-else:
-    raise AssertionError("broken symlink lock targets must fail closed")
-assert not Path(f"{outside_lock_target}.lock").exists()
+    probe = base / "manifest-in-root-destination-symlink"
+    probe.mkdir(parents=True)
+    in_root_target = probe / "target.txt"
+    (probe / "inside.txt").symlink_to(in_root_target)
+    directory = write_manifest(probe, "evil-in-root-link", "inside.txt", "payload")
+    (directory / "payload").write_text("payload", encoding="utf-8")
+    expect_rejected(probe, "evil-in-root-link", [], [in_root_target])
+    assert (probe / "inside.txt").is_symlink()
 
-probe = base / "manifest-directory-symlink"
-(probe / ".harness/transactions").mkdir(parents=True)
-outside_directory = base / "outside-transaction-directory"
-outside_directory.mkdir()
-outside_sentinel = outside_directory / "must-survive.txt"
-outside_sentinel.write_text("protected", encoding="utf-8")
-(probe / ".harness/transactions/evil-directory-link").symlink_to(
-    outside_directory, target_is_directory=True
-)
-try:
-    resume_transaction(probe, "evil-directory-link")
-except ValueError as exc:
-    assert "transaction" in str(exc) and ("path" in str(exc) or "root" in str(exc))
-else:
-    raise AssertionError("symlinked transaction directories must fail closed")
-assert outside_sentinel.exists()
+    probe = base / "manifest-in-root-staged-symlink"
+    directory = write_manifest(probe, "evil-in-root-staged-link", "inside.txt", "payload-link")
+    (directory / "payload-target").write_text("payload", encoding="utf-8")
+    (directory / "payload-link").symlink_to(directory / "payload-target")
+    expect_rejected(probe, "evil-in-root-staged-link", [], [probe / "inside.txt"])
+
+    probe = base / "broken-lock-target"
+    probe.mkdir(parents=True)
+    outside_lock_target = base / "missing-outside-lock-target"
+    managed_lock_target = probe / "managed"
+    managed_lock_target.symlink_to(outside_lock_target)
+    try:
+        with locked_paths([managed_lock_target]):
+            pass
+    except ValueError as exc:
+        assert "symlink" in str(exc)
+    else:
+        raise AssertionError("broken symlink lock targets must fail closed")
+    assert not Path(f"{outside_lock_target}.lock").exists()
+
+    probe = base / "manifest-directory-symlink"
+    (probe / ".harness/transactions").mkdir(parents=True)
+    outside_directory = base / "outside-transaction-directory"
+    outside_directory.mkdir()
+    outside_sentinel = outside_directory / "must-survive.txt"
+    outside_sentinel.write_text("protected", encoding="utf-8")
+    (probe / ".harness/transactions/evil-directory-link").symlink_to(
+        outside_directory, target_is_directory=True
+    )
+    try:
+        resume_transaction(probe, "evil-directory-link")
+    except ValueError as exc:
+        assert "transaction" in str(exc) and ("path" in str(exc) or "root" in str(exc))
+    else:
+        raise AssertionError("symlinked transaction directories must fail closed")
+    assert outside_sentinel.exists()
+
 
 for name, delete_destination, use_symlink in (
     ("evil-delete", "../outside-delete.txt", False),
     ("evil-delete-link", "escape/outside-delete-link.txt", True),
 ):
+    if use_symlink and not CAN_SYMLINK:
+        continue
     probe = base / f"manifest-{name}"
     probe.mkdir(parents=True)
     outside = base / ("outside-delete-link.txt" if use_symlink else "outside-delete.txt")

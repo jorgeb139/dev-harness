@@ -1,7 +1,8 @@
 #!/bin/bash
 set -eu
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-TMP="$(mktemp -d)"
+ROOT="$(cd "$(dirname "$0")/.." && { pwd -W 2>/dev/null || pwd; })"
+TMP="$(mktemp -d)"; TMP="$(cd "$TMP" && { pwd -W 2>/dev/null || pwd; })"
+export GIT_CEILING_DIRECTORIES="$(dirname "$TMP")"
 trap 'rm -rf "$TMP"' EXIT
 
 PROJECT="$TMP/project"
