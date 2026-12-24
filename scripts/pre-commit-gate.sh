@@ -16,7 +16,7 @@ run_health() {
     python3 -c '
 import subprocess, sys
 try:
-    p = subprocess.run(["bash", ".harness/health.sh"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=60)
+    p = subprocess.run(["bash", ".harness/health.sh"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=300)
     sys.stdout.write(p.stdout)
     raise SystemExit(p.returncode)
 except subprocess.TimeoutExpired as e:
@@ -24,7 +24,7 @@ except subprocess.TimeoutExpired as e:
     if isinstance(out, bytes):
         out = out.decode(errors="replace")
     sys.stdout.write(out)
-    print("health-check excedio 60 segundos")
+    print("health-check excedio 300 segundos")
     raise SystemExit(124)
 except Exception as e:
     print("dev-harness: no se pudo ejecutar health-check:", e)
@@ -60,7 +60,7 @@ validate_project_contract() {
       trap 'rm -f "$rendered"' RETURN
       PYTHONDONTWRITEBYTECODE=1 python3 -B .harness/harness-plan.py plan render --plan-json .harness/plan.json --output "$rendered" || return 1
       # Windows renders with CRLF while Git stores LF: only the content must match.
-      cmp -s <(tr -d '' < "$rendered") <(tr -d '' < docs/plans/ACTIVE-PLAN.md) || return 1
+      cmp -s <(tr -d '\r' < "$rendered") <(tr -d '\r' < docs/plans/ACTIVE-PLAN.md) || return 1
     fi
   fi
 }

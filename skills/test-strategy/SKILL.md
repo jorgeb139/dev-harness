@@ -17,6 +17,17 @@ description: Usar durante la planificación y validación para elegir capas de t
 Descubrir el framework, package manager y comandos leyendo la configuración del proyecto;
 no inventar `npm`, `pytest`, `go test` ni ningún runner.
 
+## Banco de QA
+
+Toma los casos de los criterios de aceptación del plan, de los flujos críticos existentes
+o de un bug reproducible. Escribe el resultado esperado de cada caso antes de fijarlo como
+regla. Si es ambiguo, acláralo con el usuario. Agrega o actualiza las pruebas versionadas en
+la misma rama. Registra qué prueba cubre cada criterio, el comando y su evidencia en
+`test_obligations`. Para tareas sin plan, deja esa referencia en el PR.
+
+Las suites de navegador usan staging ya publicado y datos de QA. Jenkins ejecuta casos
+versionados y conserva el reporte.
+
 ## Cobertura
 
 La cobertura mínima objetivo es 90% del código de producción nuevo o modificado. Medir

@@ -138,7 +138,7 @@ ok "codex plugin.json"
 grep -q "Codex" "$ROOT/README.md" || fail "README no documenta Codex"
 grep -q "Claude Code" "$ROOT/README.md" || fail "README no documenta Claude Code"
 ! grep -R "CLAUDE_PLUGIN_ROOT" "$ROOT/skills" "$ROOT/commands" >/dev/null || fail "skills/commands dependen de CLAUDE_PLUGIN_ROOT"
-grep -q "timeout=60" "$ROOT/scripts/session-start.sh" || fail "session-start sin timeout"
+grep -q "timeout=120" "$ROOT/scripts/session-start.sh" || fail "session-start sin timeout"
 grep -q "recomendar modalidad" "$ROOT/scripts/session-start.sh" || fail "session-start sin recomendacion de modalidad"
 grep -q "planning-director" "$ROOT/scripts/session-start.sh" || fail "session-start sin planning-director"
 grep -q "checkpoint-handoff" "$ROOT/scripts/session-start.sh" || fail "session-start sin checkpoint-handoff"
@@ -149,8 +149,15 @@ grep -q "merge directo" "$ROOT/scripts/pre-commit-gate.sh" || fail "pre-commit n
 [ -x "$ROOT/scripts/install-codex-skills.sh" ] || fail "install-codex-skills.sh no executable"
 bash -n "$ROOT/scripts/install-codex-skills.sh" || fail "install-codex-skills.sh con error de sintaxis"
 grep -q "~/.agents/skills/dev-harness" "$ROOT/README.md" || fail "README no documenta symlink Codex"
-grep -q '"version": "0.4.0"' "$ROOT/.claude-plugin/plugin.json" || fail "plugin Claude sin version 0.4.0"
-grep -q '"version": "0.4.0"' "$ROOT/.codex-plugin/plugin.json" || fail "plugin Codex sin version 0.4.0"
+PYTHONPATH="$ROOT/scripts" python3 - "$ROOT" <<'PYTEST' || fail "versiones del harness desalineadas"
+import json, sys
+from pathlib import Path
+from harness_freshness import VERSION
+root = Path(sys.argv[1])
+for runtime in (".claude-plugin", ".codex-plugin"):
+    assert json.loads((root / runtime / "plugin.json").read_text(encoding="utf-8"))["version"] == VERSION
+PYTEST
+PYTHONPATH="$ROOT/scripts" python3 "$ROOT/tests/test-harness-freshness.py" || fail "test-harness-freshness"
 ok "compatibilidad dual"
 
 echo "ALL OK"
