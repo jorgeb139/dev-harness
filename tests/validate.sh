@@ -160,4 +160,9 @@ PYTEST
 PYTHONPATH="$ROOT/scripts" python3 "$ROOT/tests/test-harness-freshness.py" || fail "test-harness-freshness"
 ok "compatibilidad dual"
 
+for test in test_happier_debate.py test_happier_team.py; do
+  python3 -B "$ROOT/tests/$test" || fail "$test"
+done
+ok "equipos Happier"
+
 echo "ALL OK"

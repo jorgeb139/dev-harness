@@ -147,3 +147,7 @@ bash tests/validate.sh
 ```
 
 El validador usa solo bash y `python3` del sistema para seguir siendo portable en macOS limpio.
+
+## Debate configurable desde Happier
+
+[Configurar Codex, Claude y Ollama por proyecto](docs/happier-debate.md). Integración opcional que se ejecuta en la PC del operador.
