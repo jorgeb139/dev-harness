@@ -11,7 +11,7 @@ from urllib.request import urlopen
 
 from harness_store import atomic_write_json, load_json
 
-VERSION = "0.5.0"
+VERSION = "0.6.0"
 MAX_AGE = 24 * 60 * 60
 MANIFEST_URL = "https://raw.githubusercontent.com/jorgeb139/dev-harness/main/.codex-plugin/plugin.json"
 
