@@ -1,11 +1,48 @@
-# Coordinación por chat en la instalación local
+# Coordinación por proyecto y por conversación
 
-En la PC de Cruces abre http://happier.localhost/#equipo o pulsa Equipo · Cruces.
-En + Nuevo chat elige nombre y modelo. En Quién coordina puedes cambiar entre
-Claude, Codex y Ollama al terminar un turno. El modelo de una conversación no
-cambia el de las demás. Este panel es una extensión de la web local de Happier.
-El selector nativo de Happier mantiene su propio agente. Escribe en el panel
-para usar el traspaso. No envíes un mismo encargo también en el cuadro nativo.
+En Windows abre **Happier** desde Inicio o el escritorio, o entra directamente en
+[Equipo](http://happier.localhost/#equipo). El conector local tiene una sola tarea
+programada para todos los proyectos. En el selector **Proyecto** elige la carpeta
+registrada antes de pulsar **+ Nuevo chat**. Al cambiar de proyecto, se carga su
+propio tablero. No se comparten borradores, pausas ni el coordinador actual.
+
+## Alta de un proyecto nuevo
+
+Con dev-harness inicializado y el cliente local de Happier ya emparejado, ejecuta
+desde la raíz del proyecto, mediante su instalación de confianza del harness:
+
+    python -B D:/Proyectos/dev-harness/scripts/happier_setup.py --panel-only --startup
+
+El asistente de inicio también ofrece esta opción, sin tener que editar JSON. La
+identidad se toma de .harness/project-identity.json. No se abre una sesión de pago
+durante el alta. El primer coordinador se decide al crear cada conversación y se
+puede cambiar después. Para usar una instalación diferente indica --runtime o
+HAPPIER_RUNTIME. Si el conector ya está activo, el registro se detecta al volver a
+abrir Equipo. Con --panel-only se conserva el equipo previo si ya lo había.
+--startup prepara el arranque al entrar en Windows y agrega el panel a la web local.
+Sin --startup, basta que otro proyecto haya iniciado ya el conector compartido.
+
+Cada perfil se guarda localmente en happier-eval, fuera de los repositorios. Los
+proyectos activos se anuncian por referencias en panel-projects. No se aceptan rutas
+desde el navegador. Se compara la identidad de cada perfil con el proyecto antes de
+crear una sesión o enviar un mensaje. Si mueves el checkout revalida la identidad
+antes de registrarlo de nuevo. Una misma identidad no puede asociarse al mismo tiempo
+a carpetas distintas. No uses nombres de proyecto duplicados. Para retirar un proyecto
+detén su puente por proyecto si lo hubiera y quita solo su entrada de panel-projects.
+El historial por identidad se conserva para cuando vuelvas a darlo de alta.
+
+## Claude Code
+
+Claude Opus 5.6 y Claude Sonnet 5.6 solicitan los identificadores exactos
+claude-opus-5-6 y claude-sonnet-5-6. Sonnet usa esfuerzo medio. Los perfiles
+automáticos opus y sonnet los resuelve el proveedor de Claude Code. Seleccionarlos
+no prueba que la sesión siga activa. Comprueba claude auth status y, si hace falta,
+ejecuta claude auth login en una terminal de tu cuenta. Reintenta el turno pendiente
+una vez autenticado. No pegues tokens, claves ni códigos en el chat. El panel muestra
+el nombre devuelto por el proveedor cuando la CLI lo incluye en la respuesta.
+
+La disponibilidad depende del proveedor y de la cuenta. Esta extensión no modifica
+el catálogo nativo de Happier ni cambia permanentemente las preferencias de Claude.
 
 ## Qué se conserva
 
@@ -42,10 +79,10 @@ para usar el traspaso. No envíes un mismo encargo también en el cuadro nativo.
 
 ## Operación
 
-El servicio usa Python 3.12, la configuración de equipo de Cruces y la carpeta del
+El servicio usa Python 3.12, el registro de equipos y la carpeta del
 proyecto como directorio de trabajo. El conector se inicia con la sesión de Windows.
 Arranque manual, solo si la tarea del Programador de tareas está detenida:
-python -B /ruta/dev-harness/scripts/happier_hub_server.py --config /ruta/perfil.json
+python -B /ruta/dev-harness/scripts/happier_hub_server.py --runtime /ruta/runtime
 
 Para reinstalar el selector tras una actualización del cliente usa
 python -B /ruta/dev-harness/scripts/install_happier_panel.py /ruta/perfil.json

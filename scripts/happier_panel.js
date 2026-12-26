@@ -1,7 +1,7 @@
 (() => {
-  if (location.origin !== 'http://happier.localhost' || self !== top || document.getElementById('cruces-crew')) return;
+  if (location.origin !== 'http://happier.localhost' || self !== top || document.getElementById('happier-team-panel')) return;
   const host = document.createElement('div');
-  host.id = 'cruces-crew';
+  host.id = 'happier-team-panel';
   document.body.append(host);
   const root = host.attachShadow({mode: 'open'});
   root.innerHTML = `
@@ -12,13 +12,13 @@
     button,select{cursor:pointer}button:hover{background:var(--tint)}:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
     button:disabled,select:disabled{opacity:.48;cursor:default}
     button{font-weight:600}button.primary{background:var(--button);color:white;border-color:transparent}button.primary:hover{filter:brightness(1.12)}
-    #launcher{position:fixed;right:22px;bottom:87px;z-index:2147483000;box-shadow:0 3px 16px #14132625;border-radius:22px;padding:10px 18px}
+    #launcher{max-width:min(300px,80vw);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;position:fixed;right:22px;bottom:87px;z-index:2147483000;box-shadow:0 3px 16px #14132625;border-radius:22px;padding:10px 18px}
     dialog{background:var(--bg);border:1px solid var(--edge);border-radius:18px;padding:0;color:var(--ink);width:min(1100px,96vw);height:min(810px,94dvh);overflow:hidden;box-shadow:0 20px 60px #0004}
     dialog::backdrop{background:#10102177;backdrop-filter:blur(4px)}
     dialog[open]{display:flex;flex-direction:column}
     header,footer,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
     header{padding:13px 19px;border-bottom:1px solid var(--edge)}h2,h3,p{margin:0}h2{font-size:17px}h3{font-size:14px}
-    header select{max-width:40%;margin-left:auto}header strong{color:var(--accent)}
+    header select{max-width:32%}#project{font-weight:650;color:var(--accent)}#list{flex:1}header #start{margin-left:auto}header strong{color:var(--accent)}
     main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 298px;min-height:0}
     article,aside{min-height:0;overflow:auto;padding:20px}article{scrollbar-gutter:stable}
     aside{background:var(--soft);border-left:1px solid var(--edge);font-size:13px}aside section{margin-bottom:20px}
@@ -41,9 +41,10 @@
     [hidden]{display:none!important}a{color:var(--accent)}.split{justify-content:space-between}
     @media(max-width:700px){main{display:flex;flex-direction:column}aside{max-height:38%;border:none;border-top:1px solid var(--edge)}article{flex:1}header{gap:5px;padding:9px}header select{order:4;max-width:100%;width:100%}header button{margin-left:auto}h2{font-size:15px}#launcher{bottom:76px;right:12px}dialog{width:100%;height:100dvh;max-width:none;max-height:none;border-radius:0}footer{padding:8px}}
   </style>
-  <button id="launcher" class="primary" type="button">Equipo · Cruces</button>
-  <dialog aria-label="Equipo de Cruces">
-    <header><h2>Cruces <strong> / Equipo</strong></h2>
+  <button id="launcher" class="primary" type="button">Equipo</button>
+  <dialog aria-label="Equipo de proyecto">
+    <header><h2>Equipo</h2>
+      <select id="project" aria-label="Proyecto"></select>
       <select id="list" aria-label="Conversación"></select>
       <button id="start">+ Nuevo chat</button><button id="close" aria-label="Cerrar panel">Cerrar</button>
     </header>
@@ -53,6 +54,7 @@
       <p>Elige quién dirige este chat. Puedes cambiarlo después.</p>
       <label for="subject">Nombre del chat</label><input id="subject" maxlength="60" required placeholder="Ej. Liquidación de apuestas">
       <label for="initial">Coordinador inicial</label><select id="initial"></select>
+      <p class="sub">Opus y Sonnet 5.6 solicitan esa versión exacta. Los perfiles automáticos usan la versión que elija Claude Code. Si caducó la sesión, ejecuta claude auth login en tu terminal.</p>
       <p>El historial y las tareas se guardan en esta PC. Al elegir un proveedor externo se le envía el contexto reciente y las tareas.</p>
       <button class="primary" id="create">Crear chat</button>
     </form>
@@ -61,6 +63,7 @@
       <aside>
         <section><h3><label for="lead">Quién coordina</label></h3>
           <select id="lead"></select><div id="model" class="sub"></div>
+          <div id="claudeHelp" hidden class="sub">Claude Code requiere una sesión activa. Si caduca, ejecuta claude auth login en tu terminal y reintenta.</div>
           <p><label><input type="checkbox" id="auto"> Pasar a Ollama si se agota la cuota</label></p>
           <div id="providers"></div>
           <p class="sub">La pausa afecta a todos los modelos de ese proveedor en este chat. Reactívalo cuando vuelva la cuota.</p>
@@ -80,7 +83,7 @@
   </dialog>`;
   const $ = sel => root.querySelector(sel);
   const dialog = $('dialog');
-  const labels = {local:'Ollama',sonnet:'Claude Sonnet',opus:'Claude Opus',sol:'Codex Sol',luna:'Codex Luna',user:'Tú'};
+  const labels = {opus56:'Claude Opus 5.6',sonnet56:'Claude Sonnet 5.6',director:'Dirección del proyecto',local:'Ollama',sonnet:'Sonnet · automático',opus:'Opus · automático',luna:'Codex Luna',sol:'Codex Sol',user:'Tú'};
   const provider = {claude:'Claude',codex:'Codex',ollama:'Ollama'};
   const name = a => labels[a] || a;
   const text = (sel, value) => $(sel).textContent = value;
@@ -90,13 +93,13 @@
   const button = (label,op,value,disabled=false) => {
     const b=el('button',label);b.type='button';b.disabled=disabled;b.onclick=()=>change(op,value);return b;
   };
-  let id='', state, waiting=false, newChat=false, signature='', serial=0;
+  let project='', id='', state, waiting=false, newChat=false, signature='', serial=0;
   const drafts=new Map();
   const initialPath=()=>location.pathname.split('/session/')[1]?.split('/')[0];
-  async function rpc(op,value='',lead='local',key=id){
+  async function rpc(op,value='',lead='local',key=id,projectKey=project){
     const res=await fetch('http://127.0.0.1:18796/team',{
       method:'POST',headers:{'Content-Type':'application/json','X-Happier-Team':'1'},
-      body:JSON.stringify({op,id:key,value,lead}),signal:AbortSignal.timeout(105000),credentials:'omit',cache:'no-store'});
+      body:JSON.stringify({op,id:key,value,lead,project:projectKey}),signal:AbortSignal.timeout(105000),credentials:'omit',cache:'no-store'});
     const data=await res.json();
     if(!res.ok)throw Error(data.error||'Conector no disponible');
     return data;
@@ -107,14 +110,19 @@
   }
   function render(s){
     state=s;
+    project=s.project;
+    options($('#project'),s.projects.map(p=>[p.id,p.name]),project);
+    $('#project').disabled=waiting;
+    try{sessionStorage.setItem('happier.team.project',project)}catch{}
     const c=s.chat, b=s.busy;
     $('#list').disabled=waiting;
-    if(c&&!newChat){try{sessionStorage.setItem('crucesEquipo',c.id)}catch{}}
+    if(c&&!newChat){try{sessionStorage.setItem('happier.team.chat.'+project,c.id)}catch{}}
     const all=Object.entries(s.profiles).map(([k,p])=>[k,name(k)+' · '+p.model]);
     const chats=s.chats.sort((a,b)=>b.updated-a.updated);
     $('#list').hidden=!chats.length;
     options($('#list'),chats.map(x=>[x.id,x.title]),id);
     $('#new').hidden=!newChat;
+    text('#launcher','Equipo · '+s.projects.find(x=>x.id===project).name);
     $('main').hidden=$('footer').hidden=newChat||!c;
     if(newChat){options($('#initial'),all,$('#initial').value||'local');return}
     if(!c)return;
@@ -122,11 +130,14 @@
     $('#lead').disabled=b;
     const disabled=!!c.paused[s.profiles[c.lead].provider];
     const p=s.profiles[c.lead];
+    $('#claudeHelp').hidden=p.provider!=='claude';
     text('#model',p.model+' · '+({medium:'medio',high:'alto',low:'bajo'}[p.effort]||'local')+(b?' · Respondiendo…':''));
     $('#auto').checked=c.automatic;$('#auto').disabled=b;
     const ps=$('#providers');ps.replaceChildren();
-    for(const [kind,alias] of [['claude','sonnet'],['codex','sol'],['ollama','local']]){
+    for(let [kind,alias] of [['claude','sonnet'],['codex','sol'],['ollama','local']]){
       const row=el('div','','row split');row.style.margin='7px 0';
+      alias=Object.keys(s.profiles).find(key=>s.profiles[key].provider===kind);
+      if(!alias)continue;
       const off=c.paused[kind];
       row.append(el('span',provider[kind]+(off?' · en pausa':''),off?'warn':''),
         button(off?'Reactivar':'Pausar',off?'resume':'pause',off?kind:alias,b));
@@ -161,20 +172,27 @@
     $('#text').placeholder=b?'Coordinando…':disabled?'Cambia de coordinador':'Escribe aquí · Enter para enviar';
     if(c.pending&&!b)$('#again').append(button('Reintentar turno','retry','',disabled),button('Descartar turno','cancel',''));
   }
-  function problem(err){text('#status',err.message==='Failed to fetch'?'El conector de Cruces no responde. Comprueba que la PC esté encendida.':err.message)}
+  function problem(err){text('#status',err.message==='Failed to fetch'?'El conector de equipos no responde. Comprueba que la PC esté encendida.':err.message)}
   async function openChat(next){
     if(waiting)return;
     const token=++serial;
     text('#status','');
     try{
-      const data=await rpc('state','','local',next);
+      let chosen=project;
+      if(!chosen&&!initialPath()){
+        try{chosen=sessionStorage.getItem('happier.team.project')||''}catch{}
+      }
+      let data;
+      try{data=await rpc('state','','local',!chosen&&initialPath()?initialPath():next,chosen)}
+      catch(err){if(!next&&!id&&!state&&chosen)data=await rpc('state','','local','','');else throw err}
       if(token!==serial)return;
+      project=data.project;
       let last='';
-      try{last=sessionStorage.getItem('crucesEquipo')}catch{}
+      try{last=sessionStorage.getItem('happier.team.chat.'+project)}catch{}
       const key=next||data.chats.find(x=>x.id===initialPath())?.id||data.chats.find(x=>x.id===last)?.id||data.chats.sort((a,b)=>b.updated-a.updated)[0]?.id;
       if(!next&&key)return openChat(key);
-      drafts.set(id,$('#text').value);
-      id=key||'';newChat=!id;signature='';$('#text').value=drafts.get(id)||'';$('#item').value='';
+      drafts.set(project+'-'+id,$('#text').value);
+      id=key||'';newChat=!id;signature='';$('#text').value=drafts.get(project+'-'+id)||'';$('#item').value='';
       render(data);
     }catch(e){problem(e)}
   }
@@ -182,22 +200,35 @@
     if(waiting)return;
     waiting=true;serial++;$('#list').disabled=true;
     text('#status','');
-    $('#create').disabled=true;$('#send').disabled=true;
+    $('#project').disabled=true;$('#create').disabled=true;$('#send').disabled=true;
     if(op==='create')text('#status','Abriendo sesión en Happier…');
     try{
       const data=await rpc(op,value,lead);
       if(op==='send'&&$('#text').value===value)$('#text').value='';
       if(op==='task')$('#item').value='';
-      if(op==='create'){drafts.set(id,$('#text').value);id=data.chat.id;newChat=false;$('#text').value='';$('#item').value='';$('#subject').value='';text('#status','')}
+      if(op==='create'){drafts.set(project+'-'+id,$('#text').value);id=data.chat.id;newChat=false;$('#text').value='';$('#item').value='';$('#subject').value='';text('#status','')}
       render(data);signature='';
     }catch(e){if(state)render(state);problem(e)}
-    finally{waiting=false;$('#create').disabled=false;$('#list').disabled=false}
+    finally{waiting=false;$('#project').disabled=false;$('#create').disabled=false;$('#list').disabled=false}
   }
   function launch(){if(!dialog.open)dialog.showModal();openChat(initialPath()?'':(id||''))}
   $('#launcher').onclick=launch;
   if(location.hash==='#equipo')launch();
   $('#close').onclick=()=>dialog.close();
   $('#start').onclick=()=>{if(!waiting&&state){newChat=true;render(state);$('#subject').focus()}};
+  $('#project').onchange=async e=>{
+    if(waiting)return;
+    const old=project, prior=id;
+    drafts.set(project+'-'+id,$('#text').value);
+    const next=e.target.value;
+    $('#text').value='';$('#item').value='';$('#subject').value='';
+    $('main').hidden=$('footer').hidden=$('#new').hidden=true;
+    newChat=false;id='';project=next;
+    await openChat('');
+    if(!id&&state?.project!==next&&project===next){
+      project=old;id=prior;render(state);$('#text').value=drafts.get(project+'-'+id)||'';
+    }
+  };
   $('#list').onchange=e=>openChat(e.target.value);
   $('#lead').onchange=e=>change('lead',e.target.value);
   $('#auto').onchange=e=>change('auto',e.target.checked?'yes':'no');
@@ -213,7 +244,7 @@
     try{
       const data=await rpc('state');
       if(stamp!==serial||newChat||waiting)return;
-      const next=[data.chat.updated,data.busy,data.chat.log.length].join('-');
+      const next=[data.chat.updated,data.busy,data.chat.log.length,data.projects.map(p=>p.id+p.name).join('/')].join('-');
       if(next!==signature){render(data);signature=next}
     }catch(e){problem(e)}
   },2300);

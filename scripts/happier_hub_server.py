@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 import urllib.request
 
-from happier_hub import Hub
+from happier_projects import Projects, dispatch, register_profile
 
 
 def execute(hub, body):
@@ -68,7 +68,7 @@ class Handler(BaseHTTPRequestHandler):
                     "state","create","send","lead","task","open","done","retry","cancel",
                     "pause","resume","sync","do","auto","models"}:
                 raise ValueError("Acción desconocida")
-            self.respond(200, execute(self.server.hub, body))
+            self.respond(200, dispatch(self.server.hub, body, execute))
         except (ValueError, KeyError, TypeError, StopIteration) as exc:
             self.respond(400, {"error": str(exc)[:140] if type(exc) is ValueError else "Comprueba la selección"})
         except Exception as exc:
@@ -80,17 +80,16 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--config", type=Path, required=True)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--config", type=Path)
+    source.add_argument("--runtime", type=Path)
     args = parser.parse_args()
-    cfg = json.loads(args.config.read_text(encoding="utf-8-sig"))
-    project = Path(cfg["path"]).resolve()
-    if project != Path.cwd().resolve() or cfg["public"] != "http://happier.localhost":
-        raise ValueError("Proyecto o servidor incorrecto")
-    identity = json.loads((project / ".harness/project-identity.json").read_text(encoding="utf-8"))
-    if identity["identity_id"] != cfg["identity"]:
-        raise ValueError("Identidad incorrecta")
+    runtime = args.runtime
+    if args.config:
+        register_profile(args.config)
+        runtime = Path(json.loads(args.config.read_text(encoding="utf-8-sig"))["runtime"])
     server = ThreadingHTTPServer(("127.0.0.1", 18796), Handler)
-    server.hub = Hub(cfg, args.config.parent / "team-chats" / cfg["identity"])
+    server.hub = Projects(runtime)
     server.serve_forever()
 
 

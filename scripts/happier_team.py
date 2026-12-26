@@ -13,6 +13,10 @@ class Quota(RuntimeError):
     """Known provider quota exhaustion. Do not forward provider output."""
 
 
+class LoginExpired(RuntimeError):
+    """The local Claude Code login must be renewed by the operator."""
+
+
 def check_limit(result, provider):
     if not result.returncode and provider != "claude":
         return
@@ -27,6 +31,11 @@ def check_limit(result, provider):
         if not result.returncode and not data.get("is_error"):
             return
         raw = str(data.get("result", "")) + " " + str(data.get("error", ""))
+    if provider == "claude" and re.search(
+        r"login reached its time limit|claude auth login|not logged in|please run /login",
+        raw + "\n" + (getattr(result, "stderr", "") or "")[-2400:], re.I
+    ):
+        raise LoginExpired("Abre una terminal y ejecuta claude auth login. Después reintenta el turno")
     pattern = (r"usage_limit_reached|usage limit (?:reached|exceeded)|rate_limit_error|"
                r"you.ve (?:hit|reached) (?:your |the )?(?:claude |weekly |session |plan |codex )*(?:usage )?limit|"
                r"insufficient_quota|out of credits|quota exceeded|rate limit reached for")

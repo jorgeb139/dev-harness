@@ -76,6 +76,8 @@ procesa mensajes nuevos tras guardar. Termina el debate en curso antes de reconf
 
 | Perfil | Ejecutor | Modelo solicitado | Esfuerzo |
 | --- | --- | --- | --- |
+| opus56 | Claude | claude-opus-5-6 | high |
+| sonnet56 | Claude | claude-sonnet-5-6 | medium |
 | opus | Claude | opus | high |
 | sonnet | Claude | sonnet | medium |
 | luna | Codex | gpt-6-luna | high |
