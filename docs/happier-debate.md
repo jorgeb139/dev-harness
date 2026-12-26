@@ -1,5 +1,7 @@
 # Equipos de Happier por proyecto
 
+[Cambiar quién coordina por chat en Cruces](happier-coordinacion.md)
+
 Al inicializar el proyecto, acepta la opción de equipo o vuelve luego con
 `/dev-harness:equipo`. Hay dos modos de consulta en el chat que abre el asistente.
 
@@ -74,6 +76,8 @@ procesa mensajes nuevos tras guardar. Termina el debate en curso antes de reconf
 
 | Perfil | Ejecutor | Modelo solicitado | Esfuerzo |
 | --- | --- | --- | --- |
+| opus56 | Claude | claude-opus-5-6 | high |
+| sonnet56 | Claude | claude-sonnet-5-6 | medium |
 | opus | Claude | opus | high |
 | sonnet | Claude | sonnet | medium |
 | luna | Codex | gpt-6-luna | high |
