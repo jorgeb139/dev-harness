@@ -9,6 +9,40 @@ import tempfile
 import uuid
 
 
+class Quota(RuntimeError):
+    """Known provider quota exhaustion. Do not forward provider output."""
+
+
+class LoginExpired(RuntimeError):
+    """The local Claude Code login must be renewed by the operator."""
+
+
+def check_limit(result, provider):
+    if not result.returncode and provider != "claude":
+        return
+    raw = getattr(result, "stdout", "") or ""
+    if provider == "claude":
+        try:
+            data = json.loads(raw)
+        except ValueError:
+            data = {}
+        if not isinstance(data, dict):
+            return
+        if not result.returncode and not data.get("is_error"):
+            return
+        raw = str(data.get("result", "")) + " " + str(data.get("error", ""))
+    if provider == "claude" and re.search(
+        r"login reached its time limit|claude auth login|not logged in|please run /login",
+        raw + "\n" + (getattr(result, "stderr", "") or "")[-2400:], re.I
+    ):
+        raise LoginExpired("Abre una terminal y ejecuta claude auth login. Después reintenta el turno")
+    pattern = (r"usage_limit_reached|usage limit (?:reached|exceeded)|rate_limit_error|"
+               r"you.ve (?:hit|reached) (?:your |the )?(?:claude |weekly |session |plan |codex )*(?:usage )?limit|"
+               r"insufficient_quota|out of credits|quota exceeded|rate limit reached for")
+    if re.search(pattern, raw + "\n" + (getattr(result, "stderr", "") or "")[-2400:], re.I):
+        raise Quota(provider + ": límite de uso informado. Reactiva cuando se restablezca.")
+
+
 def validate(team):
     if not team or len(team) > 8:
         raise ValueError("Elige entre 1 y 8 participantes")
@@ -81,6 +115,7 @@ def consult(cfg, profile, prompt):
         result = subprocess.run(command, input=prompt, cwd=folder, env=dict(os.environ, TEMP=folder, TMP=folder),
                                 capture_output=True, encoding="utf-8", timeout=cfg["timeout"],
                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        check_limit(result, provider)
         if result.returncode:
             raise RuntimeError(provider + ": fallo de ejecución")
         if provider == "claude":
