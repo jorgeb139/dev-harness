@@ -47,7 +47,7 @@ def profile(provider, model, role, effort=None):
 def presets(local_model):
     return {
         "opus": profile("claude", "opus", "Arquitectura", "high"),
-        "sonnet": profile("claude", "sonnet", "Revisión de diseño", "high"),
+        "sonnet": profile("claude", "sonnet", "Revisión de diseño", "medium"),
         "luna": profile("codex", "gpt-6-luna", "Concurrencia", "high"),
         "sol": profile("codex", "gpt-6.2-sol", "Pruebas", "medium"),
         "local": profile("ollama", local_model, "Casos límite de QA"),
@@ -174,6 +174,26 @@ def quick(cfg, director, participants, rounds):
     cfg["since"] = int(time.time() * 1000)
 
 
+def work_menu(cfg):
+    from happier_work import validate_policy
+    if select("Activar escritura aislada en Git", ["sí", "no"], "no") == "no":
+        cfg.pop("work", None)
+        return
+    previous = cfg.get("work", {})
+    policy = select("Validación local", ["syntax", "settlement"], previous.get("check", "syntax"))
+    print("syntax solo analiza sintaxis. settlement ejecuta tests de liquidación en un checkout de confianza.")
+    files = {}
+    for alias in cfg["team"]:
+        value = input(f"Archivo .py para {alias} (vacío para excluir): ").strip()
+        if value:
+            files[alias] = value
+    context = input("Fuentes de contexto compartidas separadas por coma, sin secretos: ")
+    cfg["work"] = dict(prefix=field("Prefijo de cambios", "Trabajo:"), files=files, check=policy,
+                       context=[name.strip() for name in context.split(",") if name.strip()],
+                       rules=field("Reglas de implementación", "Python de solo alcance local, sin efectos externos"))
+    validate_policy(cfg)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--runtime", type=Path, default=default_runtime())
@@ -183,7 +203,10 @@ def main():
     parser.add_argument("--participants")
     parser.add_argument("--rounds", type=int, choices=[1, 2], default=2)
     parser.add_argument("--yes", action="store_true", help="Confirma el alta rápida con los perfiles indicados")
+    parser.add_argument("--work", action="store_true", help="Asignar rutas de escritura y pruebas")
     args = parser.parse_args()
+    if args.work and args.yes:
+        parser.error("La escritura requiere el menú interactivo")
     if any((args.yes, args.director, args.participants)) and not all((args.yes, args.director, args.participants)):
         parser.error("El alta rápida exige --director, --participants y --yes")
     project = Path.cwd().resolve()
@@ -220,6 +243,11 @@ def main():
     elif not configure(cfg):
         print("Cancelado")
         return
+    if args.work:
+        work_menu(cfg)
+    elif cfg.get("work"):
+        from happier_work import validate_policy
+        validate_policy(cfg)
     path.parent.mkdir(parents=True, exist_ok=True)
     if args.startup:
         cfg.setdefault("task_name", "Happier - " + key[:16])
