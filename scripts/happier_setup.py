@@ -12,7 +12,16 @@ import uuid
 from happier_debate import invoke
 from happier_team import validate, executable
 
-DEFAULT_RUNTIME = Path(__file__).resolve().parents[2] / "CICD-refactor/agent-center/runtime"
+def default_runtime():
+    value = os.getenv("HAPPIER_RUNTIME")
+    if not value and os.name == "nt":
+        import winreg
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as env:
+                value = winreg.QueryValueEx(env, "HAPPIER_RUNTIME")[0]
+        except FileNotFoundError:
+            pass
+    return Path(value) if value else Path("D:/Happier/runtime")
 
 
 def field(label, default=""):
@@ -167,7 +176,7 @@ def quick(cfg, director, participants, rounds):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--runtime", type=Path, default=Path(os.getenv("HAPPIER_RUNTIME", DEFAULT_RUNTIME)))
+    parser.add_argument("--runtime", type=Path, default=default_runtime())
     parser.add_argument("--config", type=Path)
     parser.add_argument("--startup", action="store_true")
     parser.add_argument("--director", choices=["opus", "sonnet", "luna", "sol"])
