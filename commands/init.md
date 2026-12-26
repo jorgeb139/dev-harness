@@ -43,4 +43,8 @@ Inicializa dev-harness en el proyecto actual (cwd). En Codex, seguir estos mismo
    de ejecutar la primera tarea. Un contexto stale se refresca; un mismatch no se reutiliza.
 6. Correr `python3 .harness/harness-project.py task check` y `bash .harness/health.sh` y mostrar el resultado. Si falla, ofrecer arreglar el
    proyecto como primera tarea.
-7. Sugerir commit en rama de tarea: `git add AGENTS.md CLAUDE.md ARCHITECTURE.md MUST-DO.md PROJECT-CONTEXT.md .harness docs/plans && git commit -m "chore: inicializar dev-harness"`.
+7. Preguntar «¿Quieres configurar un equipo de IA en Happier para este proyecto?».
+   Es opcional. Si acepta, sigue [equipo](equipo.md) desde la raíz del proyecto.
+   Pregunta por coordinación, participantes, roles, modelos y esfuerzo antes de activar.
+   Si lo omite, puede ejecutar /dev-harness:equipo más adelante.
+8. Sugerir commit en rama de tarea: `git add AGENTS.md CLAUDE.md ARCHITECTURE.md MUST-DO.md PROJECT-CONTEXT.md .harness docs/plans && git commit -m "chore: inicializar dev-harness"`.

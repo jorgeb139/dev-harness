@@ -1,0 +1,98 @@
+"""Roles and independent CLI workers. No shell or checkout access required."""
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+import uuid
+
+
+def validate(team):
+    if not team or len(team) > 8:
+        raise ValueError("Elige entre 1 y 8 participantes")
+    for name, profile in team.items():
+        if not re.fullmatch(r"[a-z][a-z0-9_-]{0,30}", name):
+            raise ValueError("Alias no válido: " + name)
+        if profile["provider"] not in ("claude", "codex", "ollama") or not re.fullmatch(r"[a-zA-Z0-9][\w./:-]{0,110}", profile["model"]):
+            raise ValueError("Proveedor o modelo no válido")
+        if profile.get("effort") not in (None, "low", "medium", "high") or not profile["role"].strip():
+            raise ValueError("Esfuerzo o rol no válido")
+
+
+def assignments(topic, team):
+    tasks = {}
+    for part in topic.split(";"):
+        alias, sep, task = part.strip().partition("=")
+        alias = alias.strip().lower()
+        if not sep or alias not in team or alias in tasks or not task.strip():
+            raise ValueError("Usa alias=tarea separados por ; sin repetir alias")
+        tasks[alias] = task.strip()
+    return tasks
+
+
+def executable(name):
+    binary = shutil.which(name)
+    if not binary and os.name == "nt":
+        if name == "claude":
+            native = Path(os.environ["APPDATA"]) / "npm/node_modules/@anthropic-ai/claude-code/bin/claude.exe"
+            if native.is_file():
+                return str(native)
+        if name == "codex":
+            alias = Path(os.environ["LOCALAPPDATA"]) / "Microsoft/WindowsApps/codex.exe"
+            if alias.exists():
+                return str(alias)
+    if not binary:
+        raise FileNotFoundError(name)
+    if binary.lower().endswith((".cmd", ".bat", ".ps1")):
+        if name == "claude":
+            native = Path(binary).parent / "node_modules/@anthropic-ai/claude-code/bin/claude.exe"
+            if native.is_file():
+                return str(native)
+        raise ValueError("Se requiere un ejecutable nativo para " + name)
+    return binary
+
+
+def consult(cfg, profile, prompt):
+    from happier_debate import local
+
+    provider = profile["provider"]
+    model = profile["model"]
+    effort = profile.get("effort")
+    if provider == "ollama":
+        return local(dict(cfg, ollama=dict(cfg["ollama"], model=model)), prompt)
+    binary = cfg.get("executables", {}).get(provider) or executable(provider)
+    with tempfile.TemporaryDirectory(dir=Path(cfg["runtime"]) / "tmp") as folder:
+        if provider == "claude":
+            command = [binary, "-p", "--model", model, "--tools", "",
+                       "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence",
+                       "--output-format", "json"]
+            if effort:
+                command.extend(["--effort", effort])
+        elif provider == "codex":
+            command = [binary, "exec", "--ephemeral", "--ignore-user-config",
+                       "--skip-git-repo-check", "--sandbox", "read-only", "--model", model]
+            if effort:
+                command.extend(["-c", f'model_reasoning_effort="{effort}"'])
+            command.extend(["--output-last-message", "answer.txt", "-"])
+        else:
+            raise ValueError("Proveedor desconocido")
+        result = subprocess.run(command, input=prompt, cwd=folder, env=dict(os.environ, TEMP=folder, TMP=folder),
+                                capture_output=True, encoding="utf-8", timeout=cfg["timeout"],
+                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        if result.returncode:
+            raise RuntimeError(provider + ": fallo de ejecución")
+        if provider == "claude":
+            data = json.loads(result.stdout)
+            if data.get("is_error"):
+                raise RuntimeError("Claude no completó la tarea")
+            answer = data["result"]
+            models = list(data.get("modelUsage", {}))
+        else:
+            answer = (Path(folder) / "answer.txt").read_text(encoding="utf-8")
+            models = re.findall(r"(?m)^model:\s*(\S+)", result.stderr)
+        if not answer.strip() or answer.strip().casefold() in ("ok", "ok.", "sí", "no"):
+            raise RuntimeError("Respuesta insuficiente de " + provider)
+        return {"run": provider + "-" + uuid.uuid4().hex, "model": model,
+                "effort": effort, "reported_models": models, "answer": answer.strip()}
