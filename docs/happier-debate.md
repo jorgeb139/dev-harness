@@ -24,6 +24,39 @@ activo. El coordinador puede contestar antes de la síntesis. El usuario decide 
 ejecutar las sugerencias en otra sesión. No hay edición simultánea, merge, despliegue
 ni gestión de dependencias entre tareas en este modo.
 
+## Trabajo con cambios reales
+
+Actívalo solo en una PC y un repositorio de confianza con Git y Python instalados.
+Desde la raíz usa el mismo asistente con --work --startup y el --config de tu equipo.
+Conserva la conversación si quieres continuar con la misma dirección. Elige un archivo
+Python por participante y fuentes de contexto sin datos privados. Dejar la ruta vacía
+excluye al alias del trabajo con escritura. El mensaje solo reparte tareas, nunca
+elige rutas, comandos, permisos ni credenciales. Usa una cuenta privada de Happier:
+cualquier usuario con acceso de escritura a esa sesión puede activar este modo.
+
+> Trabajo: sonnet=Comprueba la liquidación binaria; luna=Valida nueve resultados de tres vías; sol=Prueba los reembolsos; local=Verifica doble oportunidad en empate
+
+Cada autor propone un archivo completo a partir del contenido del último commit local
+y del contexto autorizado. El adaptador escribe, valida y crea un commit aislado en
+un worktree por alias. Los cambios sin confirmar del proyecto quedan fuera. Las
+propuestas pasan a una copia temporal de revisión mediante cherry-pick. El modelo de
+dirección recibe el diff, el contexto y los resultados y puede rechazar el conjunto.
+El harness ejecuta las pruebas y crea una rama local feat/happier-* solo si pasan la
+revisión, las pruebas combinadas y los controles de Git. La sesión recibe el resumen.
+
+- settlement es específico de Cruces. Requiere pytest y el paquete cruces del
+  checkout de confianza. Solo permite módulos worker/tests/test_*.py con aserciones
+  simples e imports de liquidación autorizados. No ejecuta conftest ni plugins externos.
+- syntax analiza Python sin ejecutar el código. El resultado es review_only en una
+  copia separada, sin rama aprobada. Otros proyectos necesitan su propia suite antes
+  de automatizar la integración final.
+
+Evita dos encargos para la misma ruta, da contexto mínimo y empieza otra tarea solo
+después del resultado. Ante fallo, consulta integration.json en el directorio con el
+ID del reporte. Se conservan las copias intermedias para investigar. Los informes
+locales y los worktrees ocupan espacio hasta que el operador los retire. No hay push,
+publicación, ejecución remota, despliegue ni fusión automática en la rama de origen.
+
 ## Configuración
 
 Desde la raíz de un proyecto con identidad de harness, con Python 3.10+ y Node en PATH:
@@ -42,7 +75,7 @@ procesa mensajes nuevos tras guardar. Termina el debate en curso antes de reconf
 | Perfil | Ejecutor | Modelo solicitado | Esfuerzo |
 | --- | --- | --- | --- |
 | opus | Claude | opus | high |
-| sonnet | Claude | sonnet | high |
+| sonnet | Claude | sonnet | medium |
 | luna | Codex | gpt-6-luna | high |
 | sol | Codex | gpt-6.2-sol | medium |
 | local | Ollama | modelo local de la instalación | predeterminado |

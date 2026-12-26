@@ -15,5 +15,6 @@ Si falta el piloto de Happier, explica el requisito y permite continuar sin él.
    Añade --startup solo si lo eligió. Para modificar o personalizar usa el menú
    interactivo del mismo script. Evita enviar respuestas predeterminadas a ciegas.
 4. Devuelve el enlace de la sesión y un ejemplo de Reparto: con sus alias.
-   Explica que el equipo hace consultas de análisis, sin edición en paralelo.
-   No agregues la configuración ni los reportes al Git del proyecto.
+   Explica que Debate: y Reparto: son consultas. Si pide edición, ofrece --work
+   con autorización explícita de las rutas y el control de pruebas. Usa el modo
+   interactivo y una tarea a la vez. No añadas el perfil ni informes al Git del proyecto.
