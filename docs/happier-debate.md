@@ -1,5 +1,7 @@
 # Equipos de Happier por proyecto
 
+[Cambiar quién coordina por chat en Cruces](happier-coordinacion.md)
+
 Al inicializar el proyecto, acepta la opción de equipo o vuelve luego con
 `/dev-harness:equipo`. Hay dos modos de consulta en el chat que abre el asistente.
 
