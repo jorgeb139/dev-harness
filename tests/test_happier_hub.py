@@ -91,6 +91,30 @@ class Transfers(unittest.TestCase):
         work.assert_not_called()
         self.assertFalse(data['pending'])
 
+    def test_natural_debate_uses_real_participants_and_synthesizes(self):
+        self.act('lead', 'sonnet')
+        data = self.act('send', 'Necesito que la tarea la discutan Luna, Sonnet y local, no solo tú')
+        self.assertFalse(data['pending'], data['log'][-1]['text'])
+        rounds = [e for e in data['log'] if e.get('round')]
+        self.assertEqual(len(rounds), 6)
+        self.assertEqual({e['role'] for e in rounds}, {'luna', 'sonnet', 'local'})
+        self.assertEqual(len(self.calls), 7)
+        self.assertIn('Critica los análisis', self.calls[3][1])
+        self.assertIn('ALCE-9996', self.calls[3][1])
+
+    def test_debate_retry_preserves_completed_rounds(self):
+        self.h.run = Mock(side_effect=[
+            {'model': 'luna', 'answer': 'Primera opinión'}, team.Quota('límite')])
+        data = self.act('send', 'Que debatan Luna y local sobre las pruebas')
+        self.assertTrue(data['pending'])
+        self.assertEqual(len(data['progress']['round_1']), 1)
+        provider = self.h.check('local')['provider']
+        self.act('resume', provider)
+        self.h.run = self.agent
+        data = self.act('retry')
+        self.assertFalse(data['pending'], data['log'][-1]['text'])
+        self.assertEqual(len(self.calls), 4)
+
     def test_quota_not_auth(self):
         for provider, msg in (("claude","You've hit your session limit"),("codex","usage_limit_reached")):
             raw = json.dumps({"is_error":True,"result":msg}) if provider=="claude" else msg
