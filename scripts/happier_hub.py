@@ -240,7 +240,7 @@ class Hub:
                 if op != "retry":
                     chat["progress"] = {}
                     event(chat, "user", value)
-                    chat["pending_mode"] = "work" if op == "work" else "chat"
+                    chat["pending_mode"] = "work" if op == "work" else "auto" if op == "send" else "chat"
                 chat.pop("interruption", None)
                 chat["pending"] = value
                 self.save(chat)
@@ -289,10 +289,22 @@ class Hub:
     def answer(self, key, message):
         chat = self.chats[key]
         try:
+            if chat.get("pending_mode") == "auto":
+                from happier_intent import decide
+                if message.casefold().startswith(self.cfg["dispatch"].casefold()):
+                    mode = "chat"
+                else:
+                    profile = self.check(chat["lead"])
+                    mode = decide(message, chat["log"][:-1],
+                                  lambda prompt: self.run(self.cfg, profile, prompt)["answer"])
+                with self.lock:
+                    chat["pending_mode"] = mode
+                    self.save(chat)
             if chat.get("pending_mode") == "work":
                 from happier_execution import execute
-                event(chat, "system", "Preparando trabajo en copias Git aisladas.")
-                self.save(chat)
+                with self.lock:
+                    event(chat, "system", "Preparando trabajo en copias Git aisladas.")
+                    self.save(chat)
                 report = self.folder / "executions" / uid()
                 result = execute(self.cfg, self.check(chat["lead"]),
                                  context(chat, message, self.cfg.get("project", "el proyecto actual"), work=True), report, self.run)
