@@ -52,7 +52,7 @@ En la web local de Happier para PC, abre una sesión de un proyecto local.
 El cuadro principal muestra **Coordinación** y permite elegir el modelo.
 Pulsa **Activar en este chat** una vez para conectar una sesión existente.
 Los mensajes recientes se incorporan al contexto. Después escribe directamente
-en el cuadro principal y activa **Trabajar en código** cuando corresponda.
+en el cuadro principal. El coordinador decide cuándo corresponde trabajar en código.
 Las sesiones ya administradas se conectan al abrirlas. Las sesiones de otros
 proyectos mantienen su comportamiento habitual. El conector verifica la carpeta
 de la sesión contra el registro del harness antes de permitir la conexión.
@@ -62,7 +62,8 @@ Al activar una sesión de una carpeta aún no registrada se crea un perfil local
 fuera de ella, sin modificar sus archivos. El trabajo de código requiere Git.
 
 Abre Equipo y elige la conversación del proyecto. En el mismo campo de mensaje
-activa **Trabajar en código** para pedir cambios. El coordinador propone encargos
+describe los cambios que necesitas. El modo automático distingue consultas y
+peticiones de implementación. El coordinador propone encargos
 con archivos distintos y los participantes generan cambios en copias Git aisladas.
 El conector comprueba sintaxis Python y JSON cuando aplica, revisa las diferencias
 y reúne los cambios en una rama `feat/happier-…` si el coordinador aprueba.
@@ -102,7 +103,7 @@ coordinador. El chat nativo de sesiones ajenas sigue funcionando por separado.
   descartar. No se relanza automáticamente un trabajo ambiguo.
 - Para consultas usa Reparto: sonnet=revisa la API; sol=propón pruebas; local=busca casos límite.
   El reparto de análisis es secuencial y conserva aportes recibidos. Para cambios
-  de código usa **Trabajar en código**. Un trabajo interrumpido requiere revisar
+  de código describe el cambio en el mismo chat. Un trabajo interrumpido requiere revisar
   las copias antes de repetirlo, para evitar duplicaciones.
 - Pausar Claude afecta a Opus y Sonnet en ese chat. Pausar Codex afecta a Luna y Sol.
   El cambio automático a Ollama ocurre al detectar señales de límite de uso de la CLI

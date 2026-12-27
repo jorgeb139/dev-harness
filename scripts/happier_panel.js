@@ -79,7 +79,7 @@
         <p class="sub">Escribe aquí para mantener la coordinación. El chat nativo usa su agente propio.</p>
       </aside>
     </main>
-    <footer hidden><label class="sub"><input id="workMode" type="checkbox"> Trabajar en código</label><textarea id="text" aria-label="Mensaje al coordinador" rows="2" maxlength="1500" placeholder="Mensaje al coordinador · Enter para enviar"></textarea><button id="send" class="primary">Enviar</button><p id="modeHelp" class="sub" hidden>El coordinador repartirá archivos entre agentes y revisará una rama aislada. No publica ni modifica tu rama actual.</p></footer>
+    <footer hidden><textarea id="text" aria-label="Mensaje al coordinador" rows="2" maxlength="1500" placeholder="Mensaje al coordinador · Enter para enviar"></textarea><button id="send" class="primary">Enviar</button><p class="sub">Modo automático · El coordinador decide cuándo analizar o trabajar en código.</p></footer>
   </dialog>`;
   const $ = sel => root.querySelector(sel);
   const dialog = $('dialog');
@@ -115,9 +115,6 @@
     $('#project').disabled=waiting;
     try{sessionStorage.setItem('happier.team.project',project)}catch{}
     const c=s.chat, b=s.busy;
-    text('#modeHelp','El coordinador repartirá archivos y revisará una rama aislada. '
-      +(s.workChecks==='none'?'Solo se comprobarán sintaxis y diferencias.':'Pruebas del proyecto: '+s.workChecks+'.')
-      +' No publica ni modifica tu rama actual.');
     $('#list').disabled=waiting;
     if(c&&!newChat){try{sessionStorage.setItem('happier.team.chat.'+project,c.id)}catch{}}
     const all=Object.entries(s.profiles).map(([k,p])=>[k,name(k)+' · '+p.model]);
@@ -241,8 +238,7 @@
   $('#auto').onchange=e=>change('auto',e.target.checked?'yes':'no');
   $('#new').onsubmit=e=>{e.preventDefault();change('create',$('#subject').value.trim(),$('#initial').value)};
   $('#task').onsubmit=e=>{e.preventDefault();change('task',$('#item').value)};
-  $('#workMode').onchange=()=>{$('#modeHelp').hidden=!$('#workMode').checked};
-  $('#send').onclick=()=>change($('#workMode').checked?'work':'send',$('#text').value);
+  $('#send').onclick=()=>change('send',$('#text').value);
   $('#text').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('#send').click()}};
   $('#inspect').onclick=async()=>{try{const d=await rpc('models');text('#ps','Ollama '+d.version+' · '+(d.loaded.join(', ')||'En reposo'))}catch(e){problem(e)}};
   dialog.addEventListener('keydown',e=>e.stopPropagation());
@@ -294,7 +290,7 @@
       </style><section><header><strong>Coordinación</strong><select id="lead" aria-label="Quién coordina"></select>
       <button id="attach" class="primary">Activar en este chat</button></header>
       <div id="compose" hidden><textarea id="message" aria-label="Mensaje al coordinador" placeholder="Escribe al coordinador · Enter para enviar"></textarea>
-      <footer><label><input id="work" type="checkbox"> Trabajar en código</label><button id="send" class="primary">Enviar</button></footer></div>
+      <footer><small>Modo automático</small><button id="send" class="primary">Enviar</button></footer></div>
       <small id="status"></small><div id="error" role="alert"></div></section>`;
       q('#attach').onclick=attach;
       q('#lead').onchange=()=>{if(info?.managed)action('lead',q('#lead').value)};
@@ -336,8 +332,7 @@
   async function send(){
     if(!root||busy||info?.busy)return;
     const value=q('#message').value.trim();if(!value)return;
-    const op=q('#work').checked?'work':'send';
-    await action(op,value);
+    await action('send',value);
   }
   async function refresh(current){
     const data=await call('native',current);

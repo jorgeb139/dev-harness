@@ -16,6 +16,9 @@ from happier_setup import presets
 
 class Transfers(unittest.TestCase):
     def setUp(self):
+        self.intent = patch('happier_intent.decide', return_value='chat')
+        self.intent.start()
+        self.addCleanup(self.intent.stop)
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.dir = Path(tmp.name)
@@ -72,6 +75,21 @@ class Transfers(unittest.TestCase):
         self.assertEqual([t["status"] for t in self.current()["tasks"]], ["done","done"])
         self.assertEqual([k for k,_ in self.calls], ["ollama","claude","codex","ollama"])
         self.assertEqual(len([m for m in self.current()["log"] if m["role"]=="user"]),4)
+
+    def test_automatic_routes_code_request(self):
+        self.intent.stop()
+        with patch('happier_execution.execute', return_value={'branch': 'feat/test', 'checks': 'syntax'} ) as work:
+            data = self.act('send', 'Corrige el archivo de pruebas')
+        self.assertEqual(work.call_count, 1, data['log'][-1]['text'])
+        self.assertFalse(data['pending'])
+        self.assertTrue(any('feat/test' in entry['text'] for entry in data['log']))
+
+    def test_automatic_keeps_questions_in_chat(self):
+        self.intent.stop()
+        with patch('happier_execution.execute') as work:
+            data = self.act('send', '¿Cómo funciona el selector?')
+        work.assert_not_called()
+        self.assertFalse(data['pending'])
 
     def test_quota_not_auth(self):
         for provider, msg in (("claude","You've hit your session limit"),("codex","usage_limit_reached")):
