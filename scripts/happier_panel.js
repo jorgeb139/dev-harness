@@ -146,7 +146,9 @@
       .happier-message .hm-author{font-size:12px;font-weight:650;color:var(--hm-color,var(--hm-muted))!important;margin-bottom:4px}
       .happier-message .hm-body{color:var(--hm-ink)!important;white-space:pre-wrap;overflow-wrap:anywhere}
       .happier-message.hm-user{align-items:flex-end;margin-left:auto;width:fit-content;max-width:78%;
-        background:var(--hm-bubble)!important;border-radius:16px 16px 4px 16px;padding:9px 14px}
+        background:#91591d!important;border-radius:20px 20px 7px 20px;padding:11px 16px}
+      .happier-message.hm-user .hm-body{color:#fff!important}
+      .happier-message.hm-user .hm-author{display:none}
       .happier-message.hm-local{--hm-color:var(--hm-local)}
       .happier-message.hm-claude{--hm-color:var(--hm-claude)}
       .happier-message.hm-codex{--hm-color:var(--hm-codex)}
