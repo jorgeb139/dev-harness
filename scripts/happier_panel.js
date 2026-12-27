@@ -79,7 +79,7 @@
         <p class="sub">Escribe aquí para mantener la coordinación. El chat nativo usa su agente propio.</p>
       </aside>
     </main>
-    <footer hidden><textarea id="text" aria-label="Mensaje al coordinador" rows="2" maxlength="1500" placeholder="Mensaje al coordinador · Enter para enviar"></textarea><button id="send" class="primary">Enviar</button></footer>
+    <footer hidden><label class="sub"><input id="workMode" type="checkbox"> Trabajar en código</label><textarea id="text" aria-label="Mensaje al coordinador" rows="2" maxlength="1500" placeholder="Mensaje al coordinador · Enter para enviar"></textarea><button id="send" class="primary">Enviar</button><p id="modeHelp" class="sub" hidden>El coordinador repartirá archivos entre agentes y revisará una rama aislada. No publica ni modifica tu rama actual.</p></footer>
   </dialog>`;
   const $ = sel => root.querySelector(sel);
   const dialog = $('dialog');
@@ -115,6 +115,9 @@
     $('#project').disabled=waiting;
     try{sessionStorage.setItem('happier.team.project',project)}catch{}
     const c=s.chat, b=s.busy;
+    text('#modeHelp','El coordinador repartirá archivos y revisará una rama aislada. '
+      +(s.workChecks==='none'?'Solo se comprobarán sintaxis y diferencias.':'Pruebas del proyecto: '+s.workChecks+'.')
+      +' No publica ni modifica tu rama actual.');
     $('#list').disabled=waiting;
     if(c&&!newChat){try{sessionStorage.setItem('happier.team.chat.'+project,c.id)}catch{}}
     const all=Object.entries(s.profiles).map(([k,p])=>[k,name(k)+' · '+p.model]);
@@ -170,7 +173,11 @@
     $('#send').disabled=b||!!c.pending||disabled;
     $('#text').disabled=!!c.pending&&!b;
     $('#text').placeholder=b?'Coordinando…':disabled?'Cambia de coordinador':'Escribe aquí · Enter para enviar';
-    if(c.pending&&!b)$('#again').append(button('Reintentar turno','retry','',disabled),button('Descartar turno','cancel',''));
+    if(c.pending&&!b){
+      if(c.pending_mode==='work')$('#again').append(el('p','Revisa el informe y las copias antes de repetir el trabajo.','warn'));
+      else $('#again').append(button('Reintentar turno','retry','',disabled));
+      $('#again').append(button('Descartar turno','cancel',''));
+    }
   }
   function problem(err){text('#status',err.message==='Failed to fetch'?'El conector de equipos no responde. Comprueba que la PC esté encendida.':err.message)}
   async function openChat(next){
@@ -204,7 +211,7 @@
     if(op==='create')text('#status','Abriendo sesión en Happier…');
     try{
       const data=await rpc(op,value,lead);
-      if(op==='send'&&$('#text').value===value)$('#text').value='';
+      if((op==='send'||op==='work')&&$('#text').value===value)$('#text').value='';
       if(op==='task')$('#item').value='';
       if(op==='create'){drafts.set(project+'-'+id,$('#text').value);id=data.chat.id;newChat=false;$('#text').value='';$('#item').value='';$('#subject').value='';text('#status','')}
       render(data);signature='';
@@ -212,6 +219,24 @@
     finally{waiting=false;$('#project').disabled=false;$('#create').disabled=false;$('#list').disabled=false}
   }
   function launch(){if(!dialog.open)dialog.showModal();openChat(initialPath()?'':(id||''))}
+  // Managed native sessions open the coordinator composer directly.
+  let visited='';
+  async function followSession(){
+    const path=initialPath()||'';
+    if(path===visited)return;
+    visited=path;
+    if(!path||waiting)return;
+    try{
+      const data=await rpc('state','','local',path,'');
+      if(initialPath()!==path||!data.chat||data.chat.id!==path)return;
+      project=data.project;id=path;newChat=false;serial++;
+      $('#text').value=drafts.get(project+'-'+id)||'';
+      render(data);
+      if(!dialog.open)dialog.showModal();
+    }catch{}
+  }
+  setInterval(followSession,1000);
+  followSession();
   $('#launcher').onclick=launch;
   if(location.hash==='#equipo')launch();
   $('#close').onclick=()=>dialog.close();
@@ -234,7 +259,8 @@
   $('#auto').onchange=e=>change('auto',e.target.checked?'yes':'no');
   $('#new').onsubmit=e=>{e.preventDefault();change('create',$('#subject').value.trim(),$('#initial').value)};
   $('#task').onsubmit=e=>{e.preventDefault();change('task',$('#item').value)};
-  $('#send').onclick=()=>change('send',$('#text').value);
+  $('#workMode').onchange=()=>{$('#modeHelp').hidden=!$('#workMode').checked};
+  $('#send').onclick=()=>change($('#workMode').checked?'work':'send',$('#text').value);
   $('#text').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('#send').click()}};
   $('#inspect').onclick=async()=>{try{const d=await rpc('models');text('#ps','Ollama '+d.version+' · '+(d.loaded.join(', ')||'En reposo'))}catch(e){problem(e)}};
   dialog.addEventListener('keydown',e=>e.stopPropagation());

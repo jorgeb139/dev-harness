@@ -214,6 +214,8 @@ def main():
     parser.add_argument("--config", type=Path)
     parser.add_argument("--startup", action="store_true")
     parser.add_argument("--panel-only", action="store_true", help="Activar el selector por chat sin crear un coordinador fijo")
+    parser.add_argument("--checks", choices=["none", "pytest", "unittest"],
+                        help="Pruebas locales que autorizas ejecutar en la copia de trabajo")
     parser.add_argument("--director", choices=["opus", "sonnet", "opus56", "sonnet56", "luna", "sol"])
     parser.add_argument("--participants")
     parser.add_argument("--rounds", type=int, choices=[1, 2], default=2)
@@ -278,6 +280,8 @@ def main():
     elif cfg.get("work"):
         from happier_work import validate_policy
         validate_policy(cfg)
+    if args.checks is not None:
+        cfg["execution_checks"] = args.checks
     path.parent.mkdir(parents=True, exist_ok=True)
     if args.startup and not args.panel_only:
         cfg.setdefault("task_name", "Happier - " + key[:16])

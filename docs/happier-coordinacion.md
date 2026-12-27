@@ -46,11 +46,37 @@ el catálogo nativo de Happier ni cambia permanentemente las preferencias de Cla
 
 ## Qué se conserva
 
+## Conversación y trabajo en código
+
+Abre Equipo y elige la conversación del proyecto. En el mismo campo de mensaje
+activa **Trabajar en código** para pedir cambios. El coordinador propone encargos
+con archivos distintos y los participantes generan cambios en copias Git aisladas.
+El conector comprueba sintaxis Python y JSON cuando aplica, revisa las diferencias
+y reúne los cambios en una rama `feat/happier-…` si el coordinador aprueba.
+El informe y la ruta de la copia de revisión quedan en el historial. La rama
+actual permanece intacta y no se publica ni se despliega nada.
+
+Los agentes generan archivos completos a partir del contexto asignado. El flujo
+admite hasta cuatro encargos y cuatro archivos por encargo. Los archivos grandes
+o indirectos se rechazan. Las copias Git separan cambios y no constituyen un
+aislamiento de seguridad del sistema operativo.
+
+Para ejecutar también pruebas Python del proyecto, autorízalas desde la raíz
+del proyecto con el asistente local del harness, por ejemplo
+`python -B D:/Proyectos/dev-harness/scripts/happier_setup.py --panel-only --checks pytest`.
+También se admite `--checks unittest` o `--checks none`. Las pruebas se ejecutan
+con los permisos de la cuenta local. Activa únicamente pruebas de confianza.
+Sin esa configuración solo se validan sintaxis y diferencias.
+
+Las sesiones administradas abren automáticamente el panel de coordinación al
+visitar su enlace de Happier. Escribe en el campo de Equipo para dirigir al
+coordinador. El chat nativo de sesiones ajenas sigue funcionando por separado.
+
 - El conector enlaza cada chat de equipo a una sesión real de Happier. La sesión
   base usa OpenCode local y el panel decide a qué CLI o modelo enviar cada turno.
   Las entradas del panel se reflejan como avisos con ID estable en el chat nativo.
-  Los mensajes introducidos fuera del panel no se importan. Los chats nativos previos
-  y sus automatizaciones siguen funcionando por separado.
+  Los mensajes introducidos fuera del panel no se importan. Las sesiones nativas
+  previas siguen funcionando por separado.
 - El tablero, el historial completo del panel, el último mensaje sin resolver, la
   selección y las pausas se guardan en la PC dentro de team-chats por identidad
   del proyecto. El contexto enviado incluye el tablero, turnos recientes y extractos
@@ -62,10 +88,9 @@ el catálogo nativo de Happier ni cambia permanentemente las preferencias de Cla
   Si la PC se interrumpe durante un turno, verifica el estado y elige reintentar o
   descartar. No se relanza automáticamente un trabajo ambiguo.
 - Para consultas usa Reparto: sonnet=revisa la API; sol=propón pruebas; local=busca casos límite.
-  El reparto del panel es secuencial y conserva aportes recibidos para reintentar
-  los pendientes. En esta vista solo se hacen consultas sin herramientas. Trabajo:
-  y la revisión de cambios con Git corresponden a la sesión original configurada
-  con el puente de equipo. No copies un encargo ya integrado entre sesiones.
+  El reparto de análisis es secuencial y conserva aportes recibidos. Para cambios
+  de código usa **Trabajar en código**. Un trabajo interrumpido requiere revisar
+  las copias antes de repetirlo, para evitar duplicaciones.
 - Pausar Claude afecta a Opus y Sonnet en ese chat. Pausar Codex afecta a Luna y Sol.
   El cambio automático a Ollama ocurre al detectar señales de límite de uso de la CLI
   o al pausar al coordinador externo si el respaldo está activo. No estima un saldo.
