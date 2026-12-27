@@ -357,3 +357,124 @@
   }
   setInterval(tick,1800);tick();
 })();
+
+// Present the managed session as a conversation in the native chat viewport.
+(() => {
+  if (location.origin !== 'http://happier.localhost' || self !== top) return;
+  const names = {user:'Tú',local:'Ollama',assistant:'Asistente',luna:'Codex Luna',
+    sol:'Codex Sol',sonnet:'Claude Sonnet',opus:'Claude Opus',
+    sonnet56:'Claude Sonnet',opus56:'Claude Opus',director:'Coordinador'};
+  let session = '', viewport = null, panel = null, signature = '', pending = false;
+  const make = (tag, text, cls) => {
+    const e = document.createElement(tag);
+    if (text != null) e.textContent = text;
+    if (cls) e.className = cls;
+    return e;
+  };
+  function reset() {
+    panel?.remove();
+    if (viewport) viewport.style.removeProperty('display');
+    viewport = panel = null;
+    signature = '';
+  }
+  function findViewport(log) {
+    const composer = document.querySelector('[data-happier-native]');
+    if (!composer) return null;
+    const samples = log.filter(x => x.role !== 'system' && x.text?.trim())
+      .slice(-8).map(x => x.text.trim().slice(0, 35));
+    if (!samples.length) return null;
+    for (let parent = composer.parentElement, i = 0;
+      parent && parent !== document.body && i < 9; parent = parent.parentElement, i++) {
+      for (const candidate of parent.querySelectorAll('div,main,section,article')) {
+        if (candidate.contains(composer) || candidate.id === 'managed-conversation') continue;
+        const style = getComputedStyle(candidate);
+        if (!/(auto|scroll)/.test(style.overflowY) || !candidate.getClientRects().length) continue;
+        const text = candidate.textContent || '';
+        if (samples.some(s => text.includes(s))) return candidate;
+      }
+    }
+    return null;
+  }
+  function mount(target) {
+    viewport = target;
+    panel = make('div');
+    panel.id = 'managed-conversation';
+    panel.style.cssText = 'display:flex;flex:1 1 auto;min-height:0;min-width:0;width:100%;height:' +
+      Math.max(target.clientHeight, 120) + 'px;';
+    const shadow = panel.attachShadow({mode:'open'});
+    shadow.innerHTML = `<style>
+      :host{color-scheme:light dark;font:15px/1.55 system-ui,Segoe UI,sans-serif;color:CanvasText}
+      *{box-sizing:border-box}
+      .scroll{overflow:auto;flex:1;min-height:0;padding:18px clamp(12px,3vw,36px);scrollbar-gutter:stable}
+      .thread{max-width:900px;margin:auto;display:flex;flex-direction:column;gap:18px}
+      .message{max-width:90%;align-self:flex-start;min-width:0}
+      .author{font-size:12px;font-weight:650;margin:0 0 5px;color:var(--agent)}
+      .body{white-space:pre-wrap;overflow-wrap:anywhere}
+      .mine{align-self:flex-end;max-width:78%;background:light-dark(#e9e7fa,#343143);
+        padding:10px 15px;border-radius:18px 18px 4px 18px;--agent:light-dark(#5144a8,#c7baff)}
+      .mine .author{text-align:right}
+      .local{--agent:light-dark(#147660,#73d6bb)}
+      .claude{--agent:light-dark(#a55229,#ffb38a)}
+      .codex{--agent:light-dark(#5345b6,#bdb1ff)}
+      .other{--agent:light-dark(#4c637b,#adc4df)}
+      details{font-size:12px;color:light-dark(#62656c,#a5a6b0);overflow-wrap:anywhere}
+      summary{cursor:pointer}details p{white-space:pre-wrap;margin:5px 0}
+    </style><div class="scroll" role="log" aria-label="Conversación"><div class="thread"></div></div>`;
+    target.before(panel);
+    target.style.setProperty('display','none','important');
+  }
+  function render(chat, busy) {
+    const log = chat.log || [];
+    if (!panel?.isConnected || !viewport?.isConnected) {
+      reset();
+      const target = findViewport(log);
+      if (!target) return;
+      mount(target);
+    }
+    const next = JSON.stringify([log.map(x => [x.id,x.text]),busy]);
+    if (next === signature) return;
+    signature = next;
+    const scroll = panel.shadowRoot.querySelector('.scroll');
+    const thread = panel.shadowRoot.querySelector('.thread');
+    const atEnd = scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop < 100;
+    thread.replaceChildren();
+    for (const item of log) {
+      if (item.role === 'system') {
+        const detail = make('details');
+        detail.append(make('summary','Detalles de la sesión'),make('p',item.text));
+        thread.append(detail);
+        continue;
+      }
+      const role = item.role;
+      const provider = role === 'user' ? 'mine' : role === 'local' ? 'local' :
+        /^(opus|sonnet)/.test(role) ? 'claude' : /^(luna|sol)$/.test(role) ? 'codex' : 'other';
+      const row = make('div',null,'message ' + provider);
+      row.append(make('div',names[role] || role,'author'),make('div',item.text,'body'));
+      if (item.models?.length && role !== 'user') {
+        const detail = make('details');
+        detail.append(make('summary','Modelo utilizado'),make('p',item.models.join(' · ')));
+        row.append(detail);
+      }
+      thread.append(row);
+    }
+    if (busy) thread.append(make('div','Respondiendo…','other'));
+    if (atEnd || thread.childElementCount < 3) scroll.scrollTop = scroll.scrollHeight;
+  }
+  async function tick() {
+    const sid = location.pathname.match(/^\/session\/([A-Za-z0-9_-]{12,80})(?:\/|$)/)?.[1] || '';
+    if (sid !== session) { reset(); session = sid; }
+    if (!sid || pending || document.hidden) return;
+    pending = true;
+    try {
+      const res = await fetch('http://127.0.0.1:18796/team', {method:'POST',
+        headers:{'Content-Type':'application/json','X-Happier-Team':'1'},
+        body:JSON.stringify({op:'native',id:sid}),credentials:'omit',cache:'no-store'});
+      const data = await res.json();
+      if (sid !== session) return;
+      if (data.managed && data.chat) render(data.chat, data.busy);
+      else reset();
+    } catch {} finally { pending = false; }
+  }
+  setInterval(tick,2200);
+  tick();
+})();
