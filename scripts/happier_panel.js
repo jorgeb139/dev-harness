@@ -219,24 +219,6 @@
     finally{waiting=false;$('#project').disabled=false;$('#create').disabled=false;$('#list').disabled=false}
   }
   function launch(){if(!dialog.open)dialog.showModal();openChat(initialPath()?'':(id||''))}
-  // Managed native sessions open the coordinator composer directly.
-  let visited='';
-  async function followSession(){
-    const path=initialPath()||'';
-    if(path===visited)return;
-    visited=path;
-    if(!path||waiting)return;
-    try{
-      const data=await rpc('state','','local',path,'');
-      if(initialPath()!==path||!data.chat||data.chat.id!==path)return;
-      project=data.project;id=path;newChat=false;serial++;
-      $('#text').value=drafts.get(project+'-'+id)||'';
-      render(data);
-      if(!dialog.open)dialog.showModal();
-    }catch{}
-  }
-  setInterval(followSession,1000);
-  followSession();
   $('#launcher').onclick=launch;
   if(location.hash==='#equipo')launch();
   $('#close').onclick=()=>dialog.close();
@@ -274,4 +256,109 @@
       if(next!==signature){render(data);signature=next}
     }catch(e){problem(e)}
   },2300);
+})();
+
+(() => {
+  if(location.origin!=='http://happier.localhost'||self!==top)return;
+  const endpoint='http://127.0.0.1:18796/team';
+  let sid='',host=null,root=null,info=null,loading=false,busy=false,serial=0,unavailable=false;
+  const path=()=>location.pathname.match(/^\/session\/([A-Za-z0-9_-]{12,80})(?:\/|$)/)?.[1]||'';
+  async function call(op,id,project='',value='',lead='local'){
+    const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','X-Happier-Team':'1'},
+      body:JSON.stringify({op,id,project,value,lead}),credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(105000)});
+    const data=await r.json();if(!r.ok)throw Error(data.error||'Conector no disponible');return data;
+  }
+  const composer=()=>document.querySelector('[data-happier-native]')||Array.from(document.querySelectorAll('textarea,[contenteditable="true"]')).find(e=>{
+    const label=[e.getAttribute('placeholder'),e.getAttribute('aria-label'),e.getAttribute('data-placeholder')].join(' ');
+    return /mensaje|message|prompt/i.test(label)&&e.getClientRects().length>0;
+  });
+  const q=s=>root.querySelector(s);
+  function remove(){
+    host?.remove();host=null;root=null;info=null;
+    document.querySelectorAll('[data-happier-native]').forEach(e=>{e.style.removeProperty('display');e.removeAttribute('data-happier-native')});
+  }
+  function mount(native){
+    if(!host){
+      host=document.createElement('div');host.id='happier-native-coordinator';
+      host.style.cssText='display:block;width:100%;min-width:0;flex:1 1 100%;';
+      root=host.attachShadow({mode:'open'});
+      root.innerHTML=`<style>
+      :host{font:14px/1.4 'Segoe UI',system-ui,sans-serif;color-scheme:light dark;color:CanvasText}
+      *{box-sizing:border-box}section{border:1px solid #8885;border-radius:12px;padding:10px;background:Canvas}
+      header,footer{display:flex;align-items:center;gap:9px;flex-wrap:wrap}header{margin-bottom:7px}
+      select,button,textarea{font:inherit;color:CanvasText;background:Canvas;border:1px solid #8886;border-radius:8px;padding:7px 10px}
+      textarea{width:100%;min-height:54px;resize:vertical}button{cursor:pointer;font-weight:600}
+      button.primary{background:#6656d9;color:white;border:0}button:disabled{opacity:.5;cursor:default}
+      small{opacity:.75}footer{justify-content:space-between;margin-top:6px}label{display:flex;align-items:center;gap:5px}
+      [hidden]{display:none!important}#error{color:#c55732;white-space:pre-wrap}
+      </style><section><header><strong>Coordinación</strong><select id="lead" aria-label="Quién coordina"></select>
+      <button id="attach" class="primary">Activar en este chat</button></header>
+      <div id="compose" hidden><textarea id="message" aria-label="Mensaje al coordinador" placeholder="Escribe al coordinador · Enter para enviar"></textarea>
+      <footer><label><input id="work" type="checkbox"> Trabajar en código</label><button id="send" class="primary">Enviar</button></footer></div>
+      <small id="status"></small><div id="error" role="alert"></div></section>`;
+      q('#attach').onclick=attach;
+      q('#lead').onchange=()=>{if(info?.managed)action('lead',q('#lead').value)};
+      q('#send').onclick=send;
+      q('#message').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send()}};
+      root.addEventListener('keydown',e=>e.stopPropagation());
+      root.addEventListener('click',e=>e.stopPropagation());
+    }
+    if(!host.isConnected)native.parentNode.insertBefore(host,native);
+    if(info?.managed){native.setAttribute('data-happier-native','1');native.style.setProperty('display','none','important')}
+  }
+  function render(){
+    if(!root||!info)return;
+    const selected=info.chat?.lead||q('#lead').value||'local';
+    const labels={local:'Ollama',sonnet56:'Claude Sonnet 5.6',opus56:'Claude Opus 5.6',luna:'Codex Luna',sol:'Codex Sol'};
+    q('#lead').replaceChildren(...Object.entries(info.profiles||{}).map(([k,p])=>{
+      const o=new Option((labels[k]||k)+' · '+p.model,k);o.disabled=!!info.chat?.paused?.[p.provider];return o;
+    }));q('#lead').value=selected;
+    q('#attach').hidden=!!info.managed;q('#compose').hidden=!info.managed;
+    q('#lead').disabled=busy||!!info.busy;q('#send').disabled=busy||!!info.busy||!!info.chat?.pending;
+    q('#status').textContent=info.managed?(info.busy?'Coordinando…':info.chat?.pending?'Turno pendiente. Revisa Equipo para recuperarlo.':'Coordinación activa en esta conversación.'):
+      'Actívalo para delegar desde esta conversación. Se conservarán los mensajes recientes.';
+  }
+  function error(e){if(root)q('#error').textContent=e.message||'No se pudo conectar'}
+  async function attach(){
+    if(busy)return;busy=true;q('#error').textContent='';q('#attach').disabled=true;
+    try{const data=await call('attach',sid,'','',q('#lead').value);if(path()!==sid)return;info=data;render();const n=composer();if(n)mount(n)}
+    catch(e){error(e)}finally{busy=false;if(root)q('#attach').disabled=false}
+  }
+  async function action(op,value){
+    if(busy||!info?.managed)return;busy=true;q('#error').textContent='';render();
+    const current=sid;
+    try{await call(op,current,info.project,value);
+      if((op==='send'||op==='work')&&root&&q('#message').value.trim()===value)q('#message').value='';
+      await refresh(current)
+    }catch(e){error(e)}
+    finally{busy=false;render()}
+  }
+  async function send(){
+    if(!root||busy||info?.busy)return;
+    const value=q('#message').value.trim();if(!value)return;
+    const op=q('#work').checked?'work':'send';
+    await action(op,value);
+  }
+  async function refresh(current){
+    const data=await call('native',current);
+    if(current!==sid||!data.available)return;
+    info=data;render();
+    if(root&&info.managed&&info.chat?.pending){
+      const last=info.chat.log.filter(x=>x.role==='user').at(-1)?.text;
+      if(q('#message').value.trim()===last)q('#message').value='';
+    }
+  }
+  async function tick(){
+    const current=path();
+    if(current!==sid){sid=current;serial++;remove();loading=false;unavailable=false}
+    if(!current||unavailable)return;
+    const native=composer();if(!native)return;
+    if(info){mount(native);if(info.managed&&!busy&&!loading){loading=true;try{await refresh(current)}catch{}finally{loading=false}}return}
+    if(loading)return;loading=true;const stamp=serial;
+    try{const data=await call('native',current);if(stamp!==serial)return;
+      if(!data.available){unavailable=true;return}
+      info=data;mount(native);render();if(info.managed)mount(native);
+    }catch{}finally{if(stamp===serial)loading=false}
+  }
+  setInterval(tick,1800);tick();
 })();

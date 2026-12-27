@@ -1,5 +1,7 @@
 """Local profiles registered by the harness, independently of the active checkout."""
 import json
+import hashlib
+import os
 from pathlib import Path
 import re
 import threading
@@ -14,6 +16,11 @@ def read(path):
     return json.loads(path.read_text(encoding="utf-8-sig"))
 
 
+def native_identity(project):
+    canonical = os.path.normcase(str(Path(project).resolve()))
+    return 'native-' + hashlib.sha256(canonical.encode('utf8')).hexdigest()
+
+
 def validate_project(cfg, runtime):
     key = cfg["identity"]
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", key):
@@ -23,7 +30,10 @@ def validate_project(cfg, runtime):
         raise ValueError("Proyecto o instalación incorrectos")
     if cfg["public"] != PUBLIC or not re.fullmatch(r"http://127\.0\.0\.1:\d+",cfg["relay"]):
         raise ValueError("Solo se acepta el servidor local")
-    if read(project / ".harness/project-identity.json")["identity_id"] != key:
+    if cfg.get('native_session_only'):
+        if key != native_identity(project):
+            raise ValueError('Identidad local incorrecta')
+    elif read(project / ".harness/project-identity.json")["identity_id"] != key:
         raise ValueError("Identidad de proyecto incorrecta")
     if not cfg["project"].strip() or len(cfg["project"]) > 100:
         raise ValueError("Comprueba el nombre del proyecto")

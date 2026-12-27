@@ -123,7 +123,7 @@ class Hub:
         tmp.write_text(json.dumps(chat, ensure_ascii=False), encoding="utf8")
         tmp.replace(dest)
 
-    def create(self, title, alias, existing=None):
+    def create(self, title, alias, existing=None, history=None):
         self.check(alias)
         if not title.strip() or len(title) > 60 or not re.fullmatch(r"[\w áéíóúñÁÉÍÓÚÑ¿?.,:()-]+", title):
             raise ValueError("Usa un nombre breve sin símbolos especiales")
@@ -140,6 +140,12 @@ class Hub:
                 raise ValueError("Sesión ya gestionada")
             chat = dict(id=existing, title=title, identity=self.cfg["identity"], lead=alias,
                         log=[], tasks=[], paused={}, automatic=True, pending="", sync="pendiente")
+            for item in (history or []):
+                if item.get("role") not in ("user", "agent") or not isinstance(item.get("text"), str):
+                    continue
+                if item.get("kind") not in ("text", "acp"):
+                    continue
+                event(chat, "user" if item["role"] == "user" else "assistant", item["text"][:4000], mirrored=True)
             self.chats[existing] = chat
             event(chat, "system", "Coordinación inicial: " + alias)
             self.save(chat)
@@ -239,6 +245,7 @@ class Hub:
                 chat["pending"] = value
                 self.save(chat)
                 self.active.add(key)
+                self.mirror.submit(self.sync, key)
                 self.pool.submit(self.answer, key, value)
                 return
             elif op == "cancel":
