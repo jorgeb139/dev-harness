@@ -48,6 +48,19 @@ el catálogo nativo de Happier ni cambia permanentemente las preferencias de Cla
 
 ## Conversación y trabajo en código
 
+En la web local de Happier para PC, abre una sesión de un proyecto local.
+El cuadro principal muestra **Coordinación** y permite elegir el modelo.
+Pulsa **Activar en este chat** una vez para conectar una sesión existente.
+Los mensajes recientes se incorporan al contexto. Después escribe directamente
+en el cuadro principal y activa **Trabajar en código** cuando corresponda.
+Las sesiones ya administradas se conectan al abrirlas. Las sesiones de otros
+proyectos mantienen su comportamiento habitual. El conector verifica la carpeta
+de la sesión contra el registro del harness antes de permitir la conexión.
+La extensión se instala en la web local de PC. Otros clientes no interceptan
+su cuadro nativo y conservan su comportamiento habitual.
+Al activar una sesión de una carpeta aún no registrada se crea un perfil local
+fuera de ella, sin modificar sus archivos. El trabajo de código requiere Git.
+
 Abre Equipo y elige la conversación del proyecto. En el mismo campo de mensaje
 activa **Trabajar en código** para pedir cambios. El coordinador propone encargos
 con archivos distintos y los participantes generan cambios en copias Git aisladas.
