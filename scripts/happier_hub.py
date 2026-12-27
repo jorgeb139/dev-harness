@@ -9,6 +9,7 @@ import time
 import uuid
 
 import happier_team as team
+import happier_attachments as attachments
 from happier_debate import invoke
 
 
@@ -173,6 +174,8 @@ class Hub:
                 body = item["text"]
                 for offset in range(0, len(body), 4300):
                     suffix = "" if not offset else "-" + str(offset)
+                    if not offset and item.get("attachments"):
+                        body += "\nAdjuntos: " + ", ".join(x["name"] for x in item["attachments"])
                     self.transport(self.cfg, "send", key, body[offset:offset+4300], "--kind", "notice",
                                    "--from", item["role"], "--local-id", "team-" + item["id"] + suffix)
             except Exception:
@@ -186,7 +189,7 @@ class Hub:
                 chat["sync"] = "al día" if all(x.get("mirrored") for x in chat["log"]) else "pendiente"
                 self.save(chat)
 
-    def action(self, key, op, value):
+    def action(self, key, op, value, files=None):
         with self.lock:
             chat = self.chats[key]
             if key in self.active:
@@ -238,8 +241,10 @@ class Hub:
                 if chat["pending"] and op != "retry":
                     raise ValueError("Reintenta o descarta el turno pendiente")
                 if op != "retry":
+                    attached = attachments.store(self.folder, key, files, self.cfg,
+                        self.check(chat["lead"])) if op == "send" else []
                     chat["progress"] = {}
-                    event(chat, "user", value)
+                    event(chat, "user", value, **({"attachments": attached} if attached else {}))
                     chat["pending_mode"] = "work" if op == "work" else "auto" if op == "send" else "chat"
                 chat.pop("interruption", None)
                 chat["pending"] = value
@@ -275,7 +280,9 @@ class Hub:
         if profile["provider"] in chat["paused"]:
             raise ValueError("Elige otro coordinador")
         try:
-            response = self.run(self.cfg, profile, context(chat, request, self.cfg.get("project","el proyecto actual")))
+            cfg, prompt = attachments.decorate(self.cfg, self.folder, chat,
+                context(chat, request, self.cfg.get("project","el proyecto actual")))
+            response = self.run(cfg, profile, prompt)
         except team.Quota as exc:
             with self.lock:
                 self.pause(chat, profile["provider"], str(exc))
@@ -306,8 +313,9 @@ class Hub:
                     event(chat, "system", "Preparando trabajo en copias Git aisladas.")
                     self.save(chat)
                 report = self.folder / "executions" / uid()
-                result = execute(self.cfg, self.check(chat["lead"]),
-                                 context(chat, message, self.cfg.get("project", "el proyecto actual"), work=True), report, self.run)
+                cfg, prompt = attachments.decorate(self.cfg, self.folder, chat,
+                    context(chat, message, self.cfg.get("project", "el proyecto actual"), work=True))
+                result = execute(cfg, self.check(chat["lead"]), prompt, report, self.run)
                 event(chat, chat["lead"], "Cambios reunidos en " + result["branch"] +
                       ". Validaciones: " + result["checks"] + ". Informe: " + str(report / "execution.json"))
             else:

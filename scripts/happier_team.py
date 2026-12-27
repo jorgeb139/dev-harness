@@ -1,4 +1,5 @@
 """Roles and independent CLI workers. No shell or checkout access required."""
+import base64
 import json
 import os
 from pathlib import Path
@@ -97,6 +98,8 @@ def consult(cfg, profile, prompt):
     if provider == "ollama":
         return local(dict(cfg, ollama=dict(cfg["ollama"], model=model)), prompt)
     binary = cfg.get("executables", {}).get(provider) or executable(provider)
+    images = cfg.get("attachment_images", [])
+    input_data = prompt
     with tempfile.TemporaryDirectory(dir=Path(cfg["runtime"]) / "tmp") as folder:
         if provider == "claude":
             command = [binary, "-p", "--model", model, "--tools", "",
@@ -104,15 +107,27 @@ def consult(cfg, profile, prompt):
                        "--output-format", "json"]
             if effort:
                 command.extend(["--effort", effort])
+            if images:
+                from happier_attachments import IMAGE
+                content = [{"type": "text", "text": prompt}]
+                for image in images:
+                    path = Path(image)
+                    content.append({"type": "image", "source": {"type": "base64",
+                        "media_type": IMAGE[path.suffix.lower()],
+                        "data": base64.b64encode(path.read_bytes()).decode("ascii")}})
+                command.extend(["--input-format", "stream-json", "--verbose"])
+                input_data = json.dumps({"type": "user", "message": {"role": "user", "content": content}}) + "\n"
         elif provider == "codex":
             command = [binary, "exec", "--ephemeral", "--ignore-user-config",
                        "--skip-git-repo-check", "--sandbox", "read-only", "--model", model]
             if effort:
                 command.extend(["-c", f'model_reasoning_effort="{effort}"'])
+            for image in images:
+                command.extend(["--image", image])
             command.extend(["--output-last-message", "answer.txt", "-"])
         else:
             raise ValueError("Proveedor desconocido")
-        result = subprocess.run(command, input=prompt, cwd=folder, env=dict(os.environ, TEMP=folder, TMP=folder),
+        result = subprocess.run(command, input=input_data, cwd=folder, env=dict(os.environ, TEMP=folder, TMP=folder),
                                 capture_output=True, encoding="utf-8", timeout=cfg["timeout"],
                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         check_limit(result, provider)
