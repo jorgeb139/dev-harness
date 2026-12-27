@@ -65,7 +65,7 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("Petición demasiado larga")
             body = json.loads(self.rfile.read(size))
             if not isinstance(body, dict) or body.get("op") not in {
-                    "state","create","send","lead","task","open","done","retry","cancel",
+                    "state","create","send","work","lead","task","open","done","retry","cancel",
                     "pause","resume","sync","do","auto","models"}:
                 raise ValueError("Acción desconocida")
             self.respond(200, dispatch(self.server.hub, body, execute))
