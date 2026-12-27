@@ -84,6 +84,7 @@ def checks(tree, cfg, files):
 
 def local_file(cfg, profile, prompt):
     """Request code directly, allowing short valid files without prose checks."""
+    from happier_debate import local_request
     url = cfg['ollama']['url']
     if not re.fullmatch(r'http://127\.0\.0\.1:[0-9]{1,5}', url):
         raise ValueError('Ollama debe estar en esta PC')
@@ -92,10 +93,13 @@ def local_file(cfg, profile, prompt):
               '<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n')
     payload = dict(model=profile['model'], raw=True, stream=False, prompt=framed,
                    options={'temperature': 0.1, 'num_predict': 8192, 'stop': ['<|im_end|>']})
-    req = urllib.request.Request(url + '/api/generate', data=json.dumps(payload).encode(),
-                                 headers={'Content-Type': 'application/json'})
-    with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=cfg['timeout']) as response:
-        data = json.load(response)
+    if profile['model'].lower().startswith('gemma4:'):
+        data = local_request(cfg, '/api/chat', dict(model=profile['model'], stream=False, think=False,
+            messages=[dict(role='user', content='Devuelve solo el archivo solicitado en un bloque de código.\n' + prompt)],
+            options={'temperature': 0.1, 'num_predict': 8192}))
+        data['response'] = data.get('message', {}).get('content', '')
+    else:
+        data = local_request(cfg, '/api/generate', payload)
     if not data.get('done') or data.get('done_reason') == 'length' or not data.get('response', '').strip():
         raise ValueError('Ollama no completó el archivo')
     return {'answer': data['response'].split('</think>')[-1].strip(), 'model': data['model'],

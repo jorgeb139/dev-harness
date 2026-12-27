@@ -11,6 +11,33 @@ import time
 import uuid
 import urllib.request
 import re
+import threading
+
+_local_lock = threading.Lock()
+
+
+def local_request(cfg, endpoint, payload):
+    """Serialize the two managed local models and release the previous GPU allocation."""
+    url = cfg["ollama"]["url"]
+    if not re.fullmatch(r"http://127\.0\.0\.1:[0-9]{1,5}", url):
+        raise ValueError("Ollama debe estar en esta PC")
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    def post(route, body):
+        req = urllib.request.Request(url + route, data=json.dumps(body).encode(),
+                                     headers={"Content-Type": "application/json"})
+        with opener.open(req, timeout=cfg["timeout"]) as response:
+            return json.load(response)
+    with _local_lock:
+        managed = {"qwen3-vl:8b", "gemma4:e4b"}
+        model = payload["model"]
+        if model in managed:
+            with opener.open(url + "/api/ps", timeout=10) as response:
+                loaded_models = json.load(response).get("models", [])
+            for loaded in loaded_models:
+                other = loaded.get("name")
+                if other in managed and other != model:
+                    post("/api/generate", {"model": other, "keep_alive": 0})
+        return post(endpoint, payload)
 
 BACKENDS = {"claude", "ollama"}
 
@@ -42,22 +69,26 @@ def local(cfg, prompt):
     if not re.fullmatch(r"http://127\.0\.0\.1:[0-9]{1,5}", url):
         raise ValueError("Ollama debe estar en esta PC")
     images = cfg.get("attachment_images", [])
-    if images:
+    if images or settings["model"].lower().startswith("gemma4:"):
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         def post(endpoint, payload):
             req = urllib.request.Request(url + endpoint, data=json.dumps(payload).encode(),
                                          headers={"Content-Type": "application/json"})
             with opener.open(req, timeout=cfg["timeout"]) as response:
                 return json.load(response)
-        details = post("/api/show", {"model": settings["model"]})
-        if "vision" not in details.get("capabilities", []):
-            raise ValueError("Este modelo de Ollama no admite imágenes. Elige un modelo con visión, Claude o Codex.")
+        if images:
+            details = post("/api/show", {"model": settings["model"]})
+            if "vision" not in details.get("capabilities", []):
+                raise ValueError("Este modelo de Ollama no admite imágenes. Elige un modelo con visión, Claude o Codex.")
         encoded = [base64.b64encode(Path(p).read_bytes()).decode("ascii") for p in images]
-        data = post("/api/chat", {"model": settings["model"], "stream": False, "think": False,
-                    "messages": [{"role": "user", "content": prompt, "images": encoded}]})
+        message = {"role": "user", "content": prompt}
+        if encoded:
+            message["images"] = encoded
+        data = local_request(cfg, "/api/chat", {"model": settings["model"], "stream": False, "think": False,
+                    "messages": [message]})
         answer = data.get("message", {}).get("content", "").strip()
         if not answer:
-            raise RuntimeError("Ollama no respondió al adjunto")
+            raise RuntimeError("Ollama no devolvió una respuesta")
         return {"run": "local-" + uuid.uuid4().hex, "answer": answer,
                 "model": data.get("model", settings["model"]), "created_at": data.get("created_at")}
     for attempt in range(2):
@@ -66,10 +97,7 @@ def local(cfg, prompt):
                 prompt.replace("<|", "") + "<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n")
         payload = {"model": settings["model"], "stream": False, "raw": True, "prompt": chat,
                    "options": {"temperature": 0.2, "num_predict": 4096, "stop": ["<|im_end|>"]}}
-        request = urllib.request.Request(url + "/api/generate", data=json.dumps(payload).encode(),
-                                         headers={"Content-Type": "application/json"})
-        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request, timeout=cfg["timeout"]) as response:
-            data = json.load(response)
+        data = local_request(cfg, "/api/generate", payload)
         answer = data["response"].split("</think>")[-1].strip()
         if not answer.startswith(("Okay", "Thinking", "We need", "The user")) and len(answer.split()) >= 8 and data.get("done") and data.get("done_reason") != "length":
             return {"run": "local-" + uuid.uuid4().hex, "answer": answer,

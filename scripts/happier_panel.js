@@ -75,7 +75,7 @@
   function render(){
     if(!root||!info)return;
     const selected=info.chat?.lead||q('#lead').value||'local';
-    const labels={local:'Ollama',sonnet56:'Claude Sonnet 5.6',opus56:'Claude Opus 5.6',luna:'Codex Luna',sol:'Codex Sol'};
+    const labels={local:'Ollama',gemma:'Ollama · Gemma 4 E4B',sonnet56:'Claude Sonnet 5.6',opus56:'Claude Opus 5.6',luna:'Codex Luna',sol:'Codex Sol'};
     q('#lead').replaceChildren(...Object.entries(info.profiles||{}).map(([k,p])=>{
       const o=new Option((labels[k]||k)+' · '+p.model,k);o.disabled=!!info.chat?.paused?.[p.provider];return o;
     }));q('#lead').value=selected;
@@ -155,10 +155,10 @@
 // Style Happier's mirrored notices in place. The native layout varies by release.
 (() => {
   if(location.origin!=='http://happier.localhost'||self!==top)return;
-  const labels={user:'Tú',local:'Ollama',assistant:'Asistente',luna:'Codex Luna',
+  const labels={user:'Tú',local:'Qwen',gemma:'Gemma',assistant:'Asistente',luna:'Codex Luna',
     sol:'Codex Sol',sonnet:'Claude Sonnet',opus:'Claude Opus',
     sonnet56:'Claude Sonnet',opus56:'Claude Opus',director:'Coordinador',system:'Sistema'};
-  const pattern=/^(user|local|assistant|luna|sol|sonnet56|opus56|sonnet|opus|director|system):\s*([\s\S]*)$/;
+  const pattern=/^(user|local|gemma|assistant|luna|sol|sonnet56|opus56|sonnet|opus|director|system):\s*([\s\S]*)$/;
   function themeAt(element){
     for(let p=element;p;p=p.parentElement){
       const bg=getComputedStyle(p).backgroundColor;
@@ -186,6 +186,7 @@
       .happier-message.hm-user .hm-body{color:#fff!important}
       .happier-message.hm-user .hm-author{display:none}
       .happier-message.hm-local{--hm-color:var(--hm-local)}
+      .happier-message.hm-gemma{--hm-color:var(--hm-local)}
       .happier-message.hm-claude{--hm-color:var(--hm-claude)}
       .happier-message.hm-codex{--hm-color:var(--hm-codex)}
       .happier-message.hm-system{display:none}
