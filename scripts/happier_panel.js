@@ -123,25 +123,43 @@
     sol:'Codex Sol',sonnet:'Claude Sonnet',opus:'Claude Opus',
     sonnet56:'Claude Sonnet',opus56:'Claude Opus',director:'Coordinador',system:'Sistema'};
   const pattern=/^(user|local|assistant|luna|sol|sonnet56|opus56|sonnet|opus|director|system):\s*([\s\S]*)$/;
+  function themeAt(element){
+    for(let p=element;p;p=p.parentElement){
+      const bg=getComputedStyle(p).backgroundColor;
+      const channels=bg.match(/[\d.]+/g)?.map(Number);
+      if(!channels||channels.length<3||(channels.length>3&&channels[3]<0.85))continue;
+      const [r,g,b]=channels;
+      return (0.2126*r+0.7152*g+0.0722*b)<145?'dark':'light';
+    }
+    return matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';
+  }
   function style(){
     if(document.getElementById('happier-message-style'))return;
     const css=document.createElement('style');css.id='happier-message-style';
     css.textContent=`
-      .happier-message{display:flex;flex-direction:column;align-items:flex-start;
-        margin:14px 12px;padding:4px 0;max-width:90%;color:inherit;font:15px/1.55 system-ui,sans-serif}
-      .happier-message .hm-author{font-size:12px;font-weight:650;color:var(--hm-color,#9d91ff);margin-bottom:5px}
-      .happier-message .hm-body{white-space:pre-wrap;overflow-wrap:anywhere}
-      .happier-message.hm-user{align-items:flex-end;margin-left:auto;width:fit-content;
-        background:light-dark(#edeafa,#353143);border-radius:17px 17px 4px 17px;padding:10px 16px}
-      .happier-message.hm-local{--hm-color:light-dark(#16735c,#7dd8bd)}
-      .happier-message.hm-claude{--hm-color:light-dark(#a0522c,#ffb38a)}
-      .happier-message.hm-codex{--hm-color:light-dark(#5345b6,#bdb1ff)}
+      .happier-message{--hm-ink:#24252c;--hm-bubble:#ece9f8;--hm-muted:#57469c;
+        --hm-local:#16634f;--hm-claude:#934624;--hm-codex:#5345a3;
+        display:flex;flex-direction:column;align-items:flex-start;margin:8px 14px;
+        padding:3px 0;max-width:94%;color:var(--hm-ink)!important;font:15px/1.55 system-ui,sans-serif}
+      .happier-message[data-theme="dark"]{--hm-ink:#eeeef3;--hm-bubble:#303039;
+        --hm-muted:#c7bcff;--hm-local:#82d9bd;--hm-claude:#ffb68f;--hm-codex:#c0b5ff}
+      .happier-message .hm-author{font-size:12px;font-weight:650;color:var(--hm-color,var(--hm-muted))!important;margin-bottom:4px}
+      .happier-message .hm-body{color:var(--hm-ink)!important;white-space:pre-wrap;overflow-wrap:anywhere}
+      .happier-message.hm-user{align-items:flex-end;margin-left:auto;width:fit-content;max-width:78%;
+        background:var(--hm-bubble)!important;border-radius:16px 16px 4px 16px;padding:9px 14px}
+      .happier-message.hm-local{--hm-color:var(--hm-local)}
+      .happier-message.hm-claude{--hm-color:var(--hm-claude)}
+      .happier-message.hm-codex{--hm-color:var(--hm-codex)}
       .happier-message.hm-system{display:none}
     `;document.head.append(css);
   }
   function scan(){
     if(!/^\/session\/[A-Za-z0-9_-]{12,80}(?:\/|$)/.test(location.pathname)||!document.body)return;
     style();
+    for(const card of document.querySelectorAll('.happier-message')){
+      const theme=themeAt(card.parentElement);
+      if(card.dataset.theme!==theme)card.dataset.theme=theme;
+    }
     const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
     const matches=[];
     for(let n=walker.nextNode();n;n=walker.nextNode()){
@@ -162,6 +180,7 @@
       if(row.hasAttribute('data-hm-original'))continue;
       const role=m[1], card=document.createElement('div');
       card.className='happier-message hm-'+(role.startsWith('sonnet')||role.startsWith('opus')?'claude':role==='luna'||role==='sol'?'codex':role);
+      card.dataset.theme=themeAt(row.parentElement);
       const author=document.createElement('div');author.className='hm-author';author.textContent=labels[role]||role;
       const body=document.createElement('div');body.className='hm-body';body.textContent=m[2];
       card.append(author,body);row.before(card);
@@ -171,5 +190,7 @@
   let scheduled=false;
   const queue=()=>{if(!scheduled){scheduled=true;requestAnimationFrame(()=>{scheduled=false;scan()})}};
   new MutationObserver(queue).observe(document.documentElement,{childList:true,subtree:true,characterData:true});
+  new MutationObserver(queue).observe(document.documentElement,{attributes:true,attributeFilter:['class','style','data-theme']});
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change',queue);
   queue();
 })();
