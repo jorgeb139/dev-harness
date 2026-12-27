@@ -1,5 +1,6 @@
 """Bounded, read-only Happier debates. Local config lives outside the checkout."""
 import argparse
+import base64
 import concurrent.futures
 import json
 import os
@@ -40,6 +41,25 @@ def local(cfg, prompt):
     url = settings["url"]
     if not re.fullmatch(r"http://127\.0\.0\.1:[0-9]{1,5}", url):
         raise ValueError("Ollama debe estar en esta PC")
+    images = cfg.get("attachment_images", [])
+    if images:
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        def post(endpoint, payload):
+            req = urllib.request.Request(url + endpoint, data=json.dumps(payload).encode(),
+                                         headers={"Content-Type": "application/json"})
+            with opener.open(req, timeout=cfg["timeout"]) as response:
+                return json.load(response)
+        details = post("/api/show", {"model": settings["model"]})
+        if "vision" not in details.get("capabilities", []):
+            raise ValueError("Este modelo de Ollama no admite imágenes. Elige un modelo con visión, Claude o Codex.")
+        encoded = [base64.b64encode(Path(p).read_bytes()).decode("ascii") for p in images]
+        data = post("/api/chat", {"model": settings["model"], "stream": False, "think": False,
+                    "messages": [{"role": "user", "content": prompt, "images": encoded}]})
+        answer = data.get("message", {}).get("content", "").strip()
+        if not answer:
+            raise RuntimeError("Ollama no respondió al adjunto")
+        return {"run": "local-" + uuid.uuid4().hex, "answer": answer,
+                "model": data.get("model", settings["model"]), "created_at": data.get("created_at")}
     for attempt in range(2):
         chat = ("<|im_start|>system\nSigue el rol asignado y responde en español al encargo concreto. "
                 "Nunca digas solo Ok.<|im_end|>\n<|im_start|>user\n" +

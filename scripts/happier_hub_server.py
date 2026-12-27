@@ -81,7 +81,7 @@ def execute(hub, body):
         with opener.open(local + "/api/version", timeout=5) as response:
             return {"loaded": loaded, "version": json.load(response)["version"]}
     elif op != "state":
-        hub.action(key, op, value == "yes" if op == "auto" else value)
+        hub.action(key, op, value == "yes" if op == "auto" else value, files=body.get("files"))
     return hub.state(key)
 
 
@@ -115,7 +115,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             size = int(self.headers["Content-Length"])
-            if not 1 <= size <= 11000:
+            if not 1 <= size <= 6000000:
                 raise ValueError("Petición demasiado larga")
             body = json.loads(self.rfile.read(size))
             if not isinstance(body, dict) or body.get("op") not in {
