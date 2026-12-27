@@ -6,7 +6,61 @@ from pathlib import Path
 import re
 import urllib.request
 
-from happier_projects import Projects, dispatch, register_profile
+from happier_projects import Projects, dispatch, register_profile, validate_project, native_identity
+from happier_debate import invoke
+
+
+def native_session(registry, sid, attach=False, lead='local'):
+    if not re.fullmatch(r'[A-Za-z0-9_-]{12,80}', sid):
+        raise ValueError('Sesión inválida')
+    with registry.lock:
+        hubs = registry.catalog()
+    if not hubs:
+        return {'available': False}
+    for key, hub in hubs.items():
+        if sid in hub.chats:
+            data = hub.state(sid)
+            data.update(available=True, managed=True, project=key)
+            return data
+    cfg = next(iter(hubs.values())).cfg
+    metadata = invoke(cfg, 'status', sid, '--live')['session']
+    if metadata.get('id') != sid or not metadata.get('path'):
+        return {'available': False}
+    path = Path(metadata['path']).resolve()
+    match = next(((key, hub) for key, hub in hubs.items()
+                  if Path(hub.cfg['path']).resolve() == path), None)
+    if not match:
+        if not path.is_dir():
+            return {'available': False}
+        if not attach:
+            return dict(available=True, managed=False, project=native_identity(path),
+                        profiles=next(iter(hubs.values())).roles, name=path.name)
+        # Register only after an explicit activation, outside the project directory.
+        key = native_identity(path)
+        profile = {k: cfg[k] for k in ('runtime', 'relay', 'public', 'timeout', 'interval',
+                                      'ollama', 'team', 'coordinator', 'prefix', 'dispatch', 'rounds')}
+        profile.update(path=str(path), project=path.name, identity=key, native_session_only=True)
+        if 'executables' in cfg:
+            profile['executables'] = cfg['executables']
+        target = registry.base / (key + '.json')
+        if target.exists():
+            raise ValueError('El perfil local ya existe; vuelve a abrir el chat')
+        target.write_text(json.dumps(profile, ensure_ascii=False), encoding='utf8')
+        register_profile(target)
+        with registry.lock:
+            hub = registry.catalog()[key]
+    else:
+        key, hub = match
+    validate_project(hub.cfg, registry.runtime)
+    if not attach:
+        return dict(available=True, managed=False, project=key, profiles=hub.roles,
+                    name=hub.cfg['project'])
+    hub.check(lead)
+    history = invoke(hub.cfg, 'history', sid, '--limit', '30', '--format', 'compact')['messages']
+    hub.create('Conversación ' + sid[:12], lead, existing=sid, history=history)
+    data = hub.state(sid)
+    data.update(available=True, managed=True, project=key)
+    return data
 
 
 def execute(hub, body):
@@ -66,9 +120,13 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(size))
             if not isinstance(body, dict) or body.get("op") not in {
                     "state","create","send","work","lead","task","open","done","retry","cancel",
-                    "pause","resume","sync","do","auto","models"}:
+                    "pause","resume","sync","do","auto","models","native","attach"}:
                 raise ValueError("Acción desconocida")
-            self.respond(200, dispatch(self.server.hub, body, execute))
+            if body['op'] in ('native', 'attach'):
+                result = native_session(self.server.hub, body.get('id', ''), body['op'] == 'attach', body.get('lead', 'local'))
+            else:
+                result = dispatch(self.server.hub, body, execute)
+            self.respond(200, result)
         except (ValueError, KeyError, TypeError, StopIteration) as exc:
             self.respond(400, {"error": str(exc)[:140] if type(exc) is ValueError else "Comprueba la selección"})
         except Exception as exc:
