@@ -24,6 +24,18 @@ echo "$out" | grep -q "HEALTH-CHECK: FALLO" || fail "no reporta fallo: $out"
 echo "$out" | grep -q "build roto" || fail "no incluye salida del health: $out"
 echo "$out" | grep -qi "repararlo" || fail "no ordena reparar: $out"
 
+# Caso 3b: health roto con salida fuera de cp1252 -> FALLO
+printf '#!/bin/bash\necho "❯ prueba rota"\nexit 1\n' > .harness/health.sh
+out="$(bash "$S")" || fail "hook debe exit 0 con salida UTF-8"
+echo "$out" | grep -q "HEALTH-CHECK: FALLO" || fail "salida UTF-8 rota reportada como sana: $out"
+echo "$out" | grep -q "prueba rota" || fail "no incluye salida UTF-8: $out"
+
+# Caso 3c: el health no se puede ejecutar -> FALLO, nunca OK
+printf 'class TimeoutExpired(Exception): pass\ndef run(*a, **k): raise OSError("sin bash")\n' > subprocess.py
+out="$(bash "$S")" || fail "hook debe exit 0 si el health no corre"
+echo "$out" | grep -q "HEALTH-CHECK: FALLO" || fail "health que no corrió reportado como sano: $out"
+rm -f subprocess.py; rm -rf __pycache__
+
 # Caso 4: plan activo -> incluye tarea actual
 mkdir -p "$TMP/p4/docs/plans"; cd "$TMP/p4"
 printf '# Plan: X\n- **Tarea actual:** ► Etapa 2, tarea 2.3\n' > docs/plans/ACTIVE-PLAN.md
