@@ -35,6 +35,21 @@ err="$(payload "git commit -m x" | bash "$S" 2>&1 >/dev/null)"; rc=$?
 [ $rc -eq 2 ] || fail "esperaba exit 2 con health roto, fue $rc"
 echo "$err" | grep -q "tests rotos" || fail "stderr sin salida del health: $err"
 
+# Caso 3b: health roto que imprime caracteres fuera de cp1252 (vitest usa ❯) -> bloquea igual
+printf '#!/bin/bash\necho "❯ prueba rota"\nexit 1\n' > .harness/health.sh
+err="$(payload "git commit -m x" | bash "$S" 2>&1 >/dev/null)"; rc=$?
+[ $rc -eq 2 ] || fail "esperaba exit 2 con health roto y salida UTF-8, fue $rc"
+echo "$err" | grep -q "prueba rota" || fail "stderr sin la salida UTF-8 del health: $err"
+
+# Caso 3c: el health no se puede ejecutar -> bloquea (un subprocess.py local hace fallar el lanzamiento)
+mkdir -p "$TMP/p3c/.harness"; cd "$TMP/p3c"; git init -q; git checkout -q -b codex/test
+printf '#!/bin/bash\nexit 0\n' > .harness/health.sh
+printf 'class TimeoutExpired(Exception): pass\ndef run(*a, **k): raise OSError("sin bash")\n' > subprocess.py
+err="$(payload "git commit -m x" | bash "$S" 2>&1 >/dev/null)"; rc=$?
+[ $rc -eq 2 ] || fail "esperaba exit 2 cuando el health no se puede ejecutar, fue $rc"
+echo "$err" | grep -q "no se pudo ejecutar" || fail "stderr no explica que el health no corrió: $err"
+cd "$TMP/p3"
+
 # Caso 4: git commit con health sano -> permite
 printf '#!/bin/bash\nexit 0\n' > .harness/health.sh
 payload "git commit -m x" | bash "$S"

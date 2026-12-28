@@ -26,10 +26,11 @@ EOF
 
 run_health() {
   if command -v python3 >/dev/null 2>&1; then
-    python3 -c '
+    # -X utf8: sin esto Windows lee la salida como cp1252 y un carácter como el de vitest al fallar rompe la lectura.
+    python3 -X utf8 -c '
 import subprocess, sys
 try:
-    p = subprocess.run(["bash", ".harness/health.sh"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=300)
+    p = subprocess.run(["bash", ".harness/health.sh"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8", errors="replace", timeout=300)
     sys.stdout.write(p.stdout)
     raise SystemExit(p.returncode)
 except subprocess.TimeoutExpired as e:
@@ -41,7 +42,7 @@ except subprocess.TimeoutExpired as e:
     raise SystemExit(124)
 except Exception as e:
     print("dev-harness: no se pudo ejecutar health-check:", e)
-    raise SystemExit(0)
+    raise SystemExit(1)
 '
     return $?
   fi
